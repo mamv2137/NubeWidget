@@ -1,0 +1,38 @@
+schema: spec-driven
+
+context: |
+  Product: NubeWidgets — SaaS app for Tiendanube/Nuvemshop merchants (ICP: mid-size brands).
+  Promise: install white-label "Smart Blocks" (visual conversion blocks) on PDP and cart,
+  measure buyer intent via events, and trigger recipe-based automations.
+
+  A Smart Block = reusable visual block + base preset + controlled visual/structural
+  customization + display rules + own events + associated workflows.
+
+  Tech stack:
+    - Monorepo: Turborepo + pnpm workspaces.
+    - Dashboard: Next.js 15 (App Router) + TypeScript + Tailwind + shadcn/ui + React Hook Form.
+    - DB: Supabase Postgres + Drizzle ORM. RLS by store_id (tenant = store).
+    - Validation: Zod everywhere. Shared types live in @nube/contracts.
+    - Workflows: Inngest (event-driven recipe engine).
+    - Storefront runtime: standalone esbuild bundle, Web Components + CSS vars, ZERO React.
+    - Tiendanube integration: OAuth 2.0 Authorization Code; tokens DO NOT expire (invalidated on
+      reinstall/uninstall). Storefront loader registered via Partners Portal; store passed as
+      ?store= query param. Webhooks verified via x-linkedstore-hmac-sha256 (SHA256 HMAC of raw body).
+
+  Architecture principles (non-negotiable):
+    - Registry-driven, never hardcoded: adding a block / event / action = register metadata +
+      handler, never edit scattered conditionals.
+    - Three decoupled surfaces sharing ONLY type contracts: Dashboard, Storefront Runtime,
+      Workflow Engine.
+    - Actionable events (click/submit/assisted_add_to_cart/automation_run) count toward plan
+      limits; passive views (block_viewed) go to aggregated rollups only.
+    - Observability from day 1: structured logs carrying store_id + request_id.
+
+  Conventions: TypeScript strict, conventional commits, kebab-case capability names.
+
+rules:
+  proposal:
+    - Keep it concise; focus on WHY and capability boundaries, not implementation.
+  tasks:
+    - Break tasks into chunks completable in one session.
+    - Order strictly by dependency.

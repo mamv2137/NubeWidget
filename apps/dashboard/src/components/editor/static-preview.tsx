@@ -1,0 +1,104 @@
+"use client";
+
+import type { CSSProperties } from "react";
+import type { ThemeTokens } from "@nube/contracts";
+
+/**
+ * Static, dependency-free preview for F2. It approximates the rendered block by mapping
+ * theme tokens to inline CSS. The REAL preview (mounting the runtime Web Component) is
+ * wired in F3 once @nube/runtime exists.
+ */
+
+const RADIUS: Record<string, string> = { none: "0", sm: "4px", md: "8px", lg: "12px", xl: "16px", full: "9999px" };
+const SPACE: Record<string, string> = { xs: "8px", sm: "12px", md: "16px", lg: "24px", xl: "32px" };
+const SHADOW: Record<string, string> = {
+  none: "none",
+  sm: "0 1px 2px rgba(0,0,0,.08)",
+  md: "0 4px 12px rgba(0,0,0,.12)",
+  lg: "0 10px 30px rgba(0,0,0,.18)",
+};
+
+type Config = Record<string, unknown>;
+
+export function StaticPreview({
+  definitionKey,
+  theme,
+  config,
+}: {
+  definitionKey: string;
+  variant: string;
+  theme: ThemeTokens;
+  config: Config;
+}) {
+  const c = theme.colors;
+  const surface: CSSProperties = {
+    background: c.bg,
+    color: c.text,
+    borderRadius: RADIUS[theme.radius],
+    padding: SPACE[theme.spacing],
+    boxShadow: SHADOW[theme.shadow],
+    border: `1px solid ${c.border ?? "transparent"}`,
+    fontFamily:
+      theme.typography.fontFamily === "serif" ? "Georgia, serif" : theme.typography.fontFamily === "mono" ? "ui-monospace, monospace" : "inherit",
+  };
+  const cta: CSSProperties = {
+    background: c.accent,
+    color: c.accentText ?? "#fff",
+    borderRadius: RADIUS[theme.radius],
+    padding: "8px 14px",
+    fontWeight: 600,
+    display: "inline-block",
+  };
+
+  return (
+    <div style={surface} className="w-full max-w-md text-sm">
+      {definitionKey === "bundle-cross-sell" && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <strong>{(config.title as string) || "Título del combo"}</strong>
+            {Boolean(config.discountLabel) && (
+              <span style={{ ...cta, padding: "2px 8px", fontSize: 12 }}>{config.discountLabel as string}</span>
+            )}
+          </div>
+          <div className="space-y-1" style={{ color: c.muted ?? c.text }}>
+            {((config.products as { id: string; title?: string }[]) ?? []).map((p, i) => (
+              <div key={i}>• {p.title || p.id || "Producto"}</div>
+            ))}
+            {(!(config.products as unknown[])?.length) && <div>• (agregá productos)</div>}
+          </div>
+          <span style={cta}>{(config.ctaText as string) || "Agregar combo"}</span>
+        </div>
+      )}
+
+      {definitionKey === "trust-benefits" && (
+        <div className="space-y-3">
+          {Boolean(config.title) && <strong>{config.title as string}</strong>}
+          <div className="grid grid-cols-2 gap-2">
+            {((config.benefits as { title: string; text?: string }[]) ?? []).map((b, i) => (
+              <div key={i} className="rounded p-2" style={{ background: c.surface ?? "transparent" }}>
+                <div className="font-medium">{b.title || "Beneficio"}</div>
+                {b.text && <div style={{ color: c.muted ?? c.text, fontSize: 12 }}>{b.text}</div>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {definitionKey === "lead-capture" && (
+        <div className="space-y-3">
+          <strong>{(config.headline as string) || "Desbloqueá tu cupón"}</strong>
+          {Boolean(config.description) && (
+            <p style={{ color: c.muted ?? c.text }}>{config.description as string}</p>
+          )}
+          <div
+            className="rounded px-3 py-2 text-xs"
+            style={{ background: c.surface ?? "#fff", border: `1px solid ${c.border ?? "#ddd"}`, color: c.muted ?? c.text }}
+          >
+            {config.collectWhatsapp ? "+54 9 …" : "tu@email.com"}
+          </div>
+          <span style={cta}>{(config.buttonText as string) || "Quiero mi cupón"}</span>
+        </div>
+      )}
+    </div>
+  );
+}

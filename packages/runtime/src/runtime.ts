@@ -1,0 +1,52 @@
+import type { RuntimeConfigResponse } from "@nube/contracts";
+import { createEmitter } from "./events";
+import { defineSmartBlock, ELEMENT_NAME, type NubeSmartBlock } from "./smart-block";
+import { insertAt, resolveAnchor } from "./anchors";
+
+/**
+ * Runtime entry (lazy-loaded by the loader). Mounts each renderable block into its anchor
+ * as an isolated Web Component and wires a single batched event emitter for the page.
+ */
+
+interface BootPayload {
+  response: RuntimeConfigResponse;
+  productId?: string;
+}
+
+export function mount(boot: BootPayload): void {
+  const { response, productId } = boot;
+  if (!response.blocks.length) return;
+
+  defineSmartBlock();
+  const emitter = createEmitter({
+    storeId: response.storeId,
+    ingestUrl: response.ingestUrl,
+    location: response.location,
+    productId,
+  });
+
+  const ordered = [...response.blocks].sort((a, b) => b.priority - a.priority);
+  for (const block of ordered) {
+    const anchor = resolveAnchor(block, response.location);
+    if (!anchor) {
+      console.warn(`[nubewidgets] no anchor found for block ${block.instance_id} (${block.definition_key}); skipping`);
+      continue;
+    }
+    const node = document.createElement(ELEMENT_NAME) as NubeSmartBlock;
+    node.block = block;
+    node.pageEmit = (type, blockInstanceId, props) => emitter.emit(type, blockInstanceId, props);
+    insertAt(anchor, node);
+  }
+}
+
+// Auto-mount if the loader already staged a boot payload.
+declare global {
+  interface Window {
+    __NUBE_BOOT__?: BootPayload;
+    NubeWidgets?: { mount: (boot: BootPayload) => void };
+  }
+}
+
+const w = window;
+w.NubeWidgets = { mount };
+if (w.__NUBE_BOOT__) mount(w.__NUBE_BOOT__);

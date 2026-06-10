@@ -1,0 +1,27 @@
+{
+  "name": "@nube/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./events": "./src/events.ts",
+    "./blocks": "./src/blocks.ts",
+    "./runtime": "./src/runtime.ts",
+    "./recipes": "./src/recipes.ts",
+    "./actions": "./src/actions.ts",
+    "./domain-events": "./src/domain-events.ts",
+    "./api": "./src/api.ts"
+  },
+  "scripts": {
+    "lint": "echo \"(noop) lint\"",
+    "typecheck": "tsc --noEmit",
+    "test": "echo \"(noop) test\""
+  },
+  "dependencies": {
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
+}

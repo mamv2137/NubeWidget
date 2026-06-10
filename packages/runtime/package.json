@@ -1,0 +1,22 @@
+{
+  "name": "@nube/runtime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "lint": "echo \"(noop) lint\"",
+    "typecheck": "tsc --noEmit",
+    "test": "echo \"(noop) test\""
+  },
+  "dependencies": {
+    "@nube/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.2"
+  }
+}

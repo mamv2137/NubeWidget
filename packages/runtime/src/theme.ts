@@ -1,0 +1,56 @@
+import type { ThemeTokens } from "@nube/contracts";
+
+/** Maps bounded ThemeTokens to CSS custom properties consumed by the block templates. */
+
+const RADIUS: Record<string, string> = { none: "0", sm: "4px", md: "8px", lg: "12px", xl: "16px", full: "9999px" };
+const SPACE: Record<string, string> = { xs: "8px", sm: "12px", md: "16px", lg: "24px", xl: "32px" };
+const SHADOW: Record<string, string> = {
+  none: "none",
+  sm: "0 1px 2px rgba(0,0,0,.08)",
+  md: "0 4px 12px rgba(0,0,0,.12)",
+  lg: "0 10px 30px rgba(0,0,0,.18)",
+};
+const FONT: Record<string, string> = {
+  inherit: "inherit",
+  sans: "ui-sans-serif, system-ui, sans-serif",
+  serif: "Georgia, 'Times New Roman', serif",
+  mono: "ui-monospace, SFMono-Regular, Menlo, monospace",
+};
+const WEIGHT: Record<string, string> = { normal: "400", medium: "500", semibold: "600", bold: "700" };
+
+export function themeToVars(t: ThemeTokens): Record<string, string> {
+  const c = t.colors;
+  return {
+    "--nw-bg": c.bg,
+    "--nw-surface": c.surface ?? c.bg,
+    "--nw-text": c.text,
+    "--nw-muted": c.muted ?? c.text,
+    "--nw-accent": c.accent,
+    "--nw-accent-text": c.accentText ?? "#ffffff",
+    "--nw-border": c.border ?? "transparent",
+    "--nw-radius": RADIUS[t.radius] ?? "8px",
+    "--nw-space": SPACE[t.spacing] ?? "16px",
+    "--nw-shadow": SHADOW[t.shadow] ?? "none",
+    "--nw-font": FONT[t.typography.fontFamily] ?? "inherit",
+    "--nw-weight-h": WEIGHT[t.typography.headingWeight] ?? "700",
+    "--nw-weight-b": WEIGHT[t.typography.bodyWeight] ?? "400",
+  };
+}
+
+export function varsToCssText(vars: Record<string, string>): string {
+  return Object.entries(vars)
+    .map(([k, v]) => `${k}:${v}`)
+    .join(";");
+}
+
+/** Entrance animation keyframes keyed by the bounded `animation` token. */
+export function animationCss(animation: string): string {
+  const base = "@keyframes nw-fade{from{opacity:0}to{opacity:1}}@keyframes nw-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes nw-scale{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}";
+  const map: Record<string, string> = {
+    none: "",
+    fade: "animation:nw-fade .25s ease-out both",
+    "slide-up": "animation:nw-up .28s ease-out both",
+    scale: "animation:nw-scale .22s ease-out both",
+  };
+  return `${base}@media (prefers-reduced-motion:no-preference){.nw-root{${map[animation] ?? ""}}}`;
+}

@@ -1,0 +1,173 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Loader2, Check, Monitor, Smartphone } from "lucide-react";
+import type { ThemeTokens } from "@nube/contracts";
+import type { CatalogEntry } from "@nube/blocks";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { api, ClientApiError } from "@/lib/client";
+import { ContentFields } from "./content-fields";
+import { StyleControls } from "./style-controls";
+import { PlacementEditor } from "./placement-editor";
+import { StaticPreview } from "./static-preview";
+import { BlockMetrics } from "./block-metrics";
+
+export interface EditorInstance {
+  id: string;
+  definitionKey: string;
+  name: string;
+  status: "active" | "inactive";
+  structuralVariant: string;
+  theme: ThemeTokens;
+  config: Record<string, unknown>;
+}
+
+export function BlockEditor({ instance, catalog }: { instance: EditorInstance; catalog: CatalogEntry }) {
+  const router = useRouter();
+  const [name, setName] = useState(instance.name);
+  const [status, setStatus] = useState(instance.status);
+  const [variant, setVariant] = useState(instance.structuralVariant);
+  const [theme, setTheme] = useState<ThemeTokens>(instance.theme);
+  const [config, setConfig] = useState<Record<string, unknown>>(instance.config);
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+
+  const snapshot = useMemo(
+    () => JSON.stringify({ name, variant, theme, config }),
+    [name, variant, theme, config],
+  );
+  const initial = useMemo(
+    () => JSON.stringify({ name: instance.name, variant: instance.structuralVariant, theme: instance.theme, config: instance.config }),
+    [instance],
+  );
+  const dirty = snapshot !== initial;
+
+  async function save() {
+    setSaving(true);
+    setErrors([]);
+    try {
+      await api.updateBlock(instance.id, { name, structural_variant: variant, theme, config });
+      setSavedAt(new Date().toLocaleTimeString());
+      router.refresh();
+    } catch (e) {
+      if (e instanceof ClientApiError) {
+        const details = Array.isArray(e.details) ? (e.details as { path: string; message: string }[]) : [];
+        setErrors(details.length ? details.map((d) => `${d.path}: ${d.message}`) : [e.message]);
+      } else {
+        setErrors(["No se pudo guardar"]);
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function togglePublish(next: boolean) {
+    setErrors([]);
+    const prev = status;
+    setStatus(next ? "active" : "inactive");
+    try {
+      // Persist current edits first so activation validates the latest config.
+      await api.updateBlock(instance.id, {
+        name,
+        structural_variant: variant,
+        theme,
+        config,
+        status: next ? "active" : "inactive",
+      });
+      router.refresh();
+    } catch (e) {
+      setStatus(prev);
+      if (e instanceof ClientApiError) {
+        const details = Array.isArray(e.details) ? (e.details as { path: string; message: string }[]) : [];
+        setErrors(details.length ? details.map((d) => `${d.path}: ${d.message}`) : [e.message]);
+      }
+    }
+  }
+
+  return (
+    <div className="flex h-dvh flex-col">
+      <header className="flex items-center justify-between gap-4 border-b px-6 py-3">
+        <div className="flex items-center gap-3">
+          <Button asChild variant="ghost" size="icon">
+            <Link href="/blocks"><ArrowLeft className="size-4" /></Link>
+          </Button>
+          <Input value={name} onChange={(e) => setName(e.target.value)} className="h-8 w-64 font-medium" />
+          <Badge variant={status === "active" ? "success" : "muted"}>{status === "active" ? "Activo" : "Borrador"}</Badge>
+          {savedAt && !dirty && (
+            <span className="flex items-center gap-1 text-xs text-[var(--muted-foreground)]"><Check className="size-3" /> Guardado {savedAt}</span>
+          )}
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <Label htmlFor="pub" className="text-xs text-[var(--muted-foreground)]">Publicar</Label>
+            <Switch id="pub" checked={status === "active"} onCheckedChange={togglePublish} />
+          </div>
+          <Button onClick={save} disabled={saving || !dirty}>
+            {saving && <Loader2 className="size-4 animate-spin" />} Guardar
+          </Button>
+        </div>
+      </header>
+
+      {errors.length > 0 && (
+        <div className="border-b bg-amber-50 px-6 py-2 text-sm text-amber-800">
+          {errors.map((er, i) => <div key={i}>• {er}</div>)}
+        </div>
+      )}
+
+      <div className="grid flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[440px_1fr]">
+        <div className="overflow-auto border-r p-5">
+          <Tabs defaultValue="contenido">
+            <TabsList className="w-full">
+              <TabsTrigger value="contenido" className="flex-1">Contenido</TabsTrigger>
+              <TabsTrigger value="estilo" className="flex-1">Estilo</TabsTrigger>
+              <TabsTrigger value="ubicacion" className="flex-1">Ubicación</TabsTrigger>
+            </TabsList>
+            <TabsContent value="contenido">
+              <ContentFields fields={catalog.contentFields} config={config} onChange={setConfig} />
+            </TabsContent>
+            <TabsContent value="estilo">
+              <StyleControls
+                theme={theme}
+                variant={variant}
+                variants={catalog.structuralVariants}
+                onThemeChange={setTheme}
+                onVariantChange={setVariant}
+              />
+            </TabsContent>
+            <TabsContent value="ubicacion">
+              <PlacementEditor blockId={instance.id} supportedPlacements={catalog.supportedPlacements} />
+            </TabsContent>
+          </Tabs>
+        </div>
+
+        <div className="flex flex-col overflow-auto bg-[var(--muted)] p-6">
+          <div className="mb-4 flex items-center gap-2">
+            <Button variant={device === "desktop" ? "secondary" : "ghost"} size="sm" onClick={() => setDevice("desktop")}>
+              <Monitor className="size-4" /> Desktop
+            </Button>
+            <Button variant={device === "mobile" ? "secondary" : "ghost"} size="sm" onClick={() => setDevice("mobile")}>
+              <Smartphone className="size-4" /> Móvil
+            </Button>
+          </div>
+          <div className={`mx-auto w-full ${device === "mobile" ? "max-w-[360px]" : "max-w-xl"}`}>
+            <StaticPreview definitionKey={instance.definitionKey} variant={variant} theme={theme} config={config} />
+          </div>
+          <p className="mx-auto mt-4 text-center text-xs text-[var(--muted-foreground)]">
+            Vista previa estática · los eventos no se registran. El render real llega con el runtime.
+          </p>
+          <BlockMetrics blockId={instance.id} />
+        </div>
+      </div>
+    </div>
+  );
+}

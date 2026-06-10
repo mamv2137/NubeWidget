@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta property="og:type" content="product" />
+    <title>Demo PDP · NubeWidgets</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 0; color: #111; background: #fafafa; }
+      .wrap { max-width: 720px; margin: 0 auto; padding: 32px 20px; }
+      .gallery { aspect-ratio: 4/3; background: #e9e9ee; border-radius: 12px; }
+      h1 { margin: 16px 0 4px; }
+      .price { font-size: 20px; font-weight: 700; }
+      .buy { margin-top: 12px; background: #111; color: #fff; border: 0; border-radius: 10px; padding: 12px 18px; font-weight: 600; cursor: pointer; }
+      .note { margin-top: 24px; font-size: 13px; color: #777; }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <!-- Fake product page. `data-store="product-info"` is a default runtime anchor. -->
+      <div class="gallery"></div>
+      <div data-store="product-info">
+        <h1>Producto de demostración</h1>
+        <div class="price">$ 19.900</div>
+        <button class="buy" type="button">Agregar al carrito</button>
+      </div>
+
+      <p class="note">
+        El Smart Block se inserta debajo de la info del producto si hay un bloque
+        <strong>activo</strong> con placement en PDP para el Dev Store. Creá y activá uno en el
+        dashboard, después recargá esta página.
+      </p>
+    </main>
+
+    <!-- Loads the real loader. Store id comes from ?store= (default = demo store 7827375). -->
+    <script>
+      (function () {
+        var store = new URLSearchParams(location.search).get("store") || "7827375";
+        var s = document.createElement("script");
+        s.src = "/rt/loader.js?store=" + encodeURIComponent(store) + "&location=pdp&product_id=123";
+        s.async = true;
+        document.body.appendChild(s);
+      })();
+    </script>
+  </body>
+</html>

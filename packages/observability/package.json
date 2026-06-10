@@ -1,0 +1,17 @@
+{
+  "name": "@nube/observability",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "echo \"(noop) lint\"",
+    "typecheck": "tsc --noEmit",
+    "test": "echo \"(noop) test\""
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
+}
