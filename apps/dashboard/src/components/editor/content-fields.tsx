@@ -21,19 +21,24 @@ type Config = Record<string, unknown>;
 export function ContentFields({
   fields,
   config,
+  variant,
   onChange,
 }: {
   fields: ContentField[];
   config: Config;
+  /** current structural variant; fields with a `variants` scope only show when it matches. */
+  variant?: string;
   onChange: (next: Config) => void;
 }) {
   function set(key: string, value: unknown) {
     onChange({ ...config, [key]: value });
   }
 
+  const visible = fields.filter((f) => !f.variants || (variant != null && f.variants.includes(variant)));
+
   return (
     <div className="space-y-5">
-      {fields.map((field) => (
+      {visible.map((field) => (
         <FieldRenderer key={field.key} field={field} value={config[field.key]} onChange={(v) => set(field.key, v)} />
       ))}
     </div>

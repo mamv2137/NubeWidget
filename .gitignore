@@ -26,3 +26,6 @@ pnpm-debug.log*
 !.vscode/extensions.json
 
 .playwright-mcp
+
+# playwright screenshots (local only)
+playwright-screenshots/

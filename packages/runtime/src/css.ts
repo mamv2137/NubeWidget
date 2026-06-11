@@ -19,4 +19,13 @@ export const BASE_CSS = `
 .nw-input{border:1px solid var(--nw-border);border-radius:var(--nw-radius);padding:8px 10px;font-size:14px;background:var(--nw-surface);color:var(--nw-text);font-family:inherit}
 .nw-success{font-weight:600}
 .nw-nudge-x{background:none;border:none;color:var(--nw-muted);font-size:18px;line-height:1;cursor:pointer;padding:0 4px}
+.nw-modal-overlay{position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);padding:16px}
+.nw-modal-overlay.nw-open{display:flex}
+.nw-modal{background:var(--nw-bg);color:var(--nw-text);border:1px solid var(--nw-border);border-radius:var(--nw-radius);box-shadow:0 20px 60px rgba(0,0,0,.3);padding:var(--nw-space);max-width:560px;width:100%;max-height:85vh;overflow:auto;display:flex;flex-direction:column;gap:12px;font-family:var(--nw-font)}
+.nw-modal-body{display:flex;flex-direction:column;gap:10px}
+.nw-section-h{font-weight:600;font-size:14px;margin:0}
+.nw-section-b{margin:0;font-size:14px;line-height:1.5}
+.nw-table{border-collapse:collapse;width:100%;font-size:13px}
+.nw-table th,.nw-table td{border:1px solid var(--nw-border);padding:6px 10px;text-align:left}
+.nw-table th{background:var(--nw-surface);font-weight:600}
 `;

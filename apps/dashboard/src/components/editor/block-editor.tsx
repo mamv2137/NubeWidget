@@ -135,7 +135,7 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
               <TabsTrigger value="ubicacion" className="flex-1">Ubicación</TabsTrigger>
             </TabsList>
             <TabsContent value="contenido">
-              <ContentFields fields={catalog.contentFields} config={config} onChange={setConfig} />
+              <ContentFields fields={catalog.contentFields} config={config} variant={variant} onChange={setConfig} />
             </TabsContent>
             <TabsContent value="estilo">
               <StyleControls

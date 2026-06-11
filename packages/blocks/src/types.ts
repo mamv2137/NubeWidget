@@ -15,13 +15,18 @@ import type {
  * Adding a block = add one file here. No scattered conditionals anywhere.
  */
 
-/** Editor control descriptors. The dashboard maps each `kind` to a shadcn control. */
+/**
+ * Editor control descriptors. The dashboard maps each `kind` to a shadcn control.
+ * `variants` (optional) scopes a top-level field to specific structural variants — the
+ * editor only shows it when the instance's current variant matches. Generic: lets one
+ * definition expose variant-specific fields without any block-specific editor code.
+ */
 export type ContentField =
-  | { kind: "text"; key: string; label: string; placeholder?: string; maxLength?: number; required?: boolean }
-  | { kind: "textarea"; key: string; label: string; maxLength?: number; placeholder?: string }
-  | { kind: "switch"; key: string; label: string; help?: string }
-  | { kind: "product-picker"; key: string; label: string; min?: number; max?: number }
-  | { kind: "select"; key: string; label: string; options: { value: string; label: string }[] }
+  | { kind: "text"; key: string; label: string; placeholder?: string; maxLength?: number; required?: boolean; variants?: string[] }
+  | { kind: "textarea"; key: string; label: string; maxLength?: number; placeholder?: string; variants?: string[] }
+  | { kind: "switch"; key: string; label: string; help?: string; variants?: string[] }
+  | { kind: "product-picker"; key: string; label: string; min?: number; max?: number; variants?: string[] }
+  | { kind: "select"; key: string; label: string; options: { value: string; label: string }[]; variants?: string[] }
   | {
       kind: "repeater";
       key: string;
@@ -30,6 +35,7 @@ export type ContentField =
       min?: number;
       max?: number;
       fields: ContentField[];
+      variants?: string[];
     };
 
 export interface StructuralVariant {

@@ -22,6 +22,7 @@ type Config = Record<string, unknown>;
 
 export function StaticPreview({
   definitionKey,
+  variant,
   theme,
   config,
 }: {
@@ -111,6 +112,63 @@ export function StaticPreview({
           <p style={{ color: c.muted ?? c.text, fontSize: 11 }}>
             Aparece como toast según intención ({(config.trigger as string) || "exit_intent"}).
           </p>
+        </div>
+      )}
+
+      {definitionKey === "content-modal" && (
+        <div className="space-y-3">
+          <span style={cta}>{(config.triggerText as string) || "Ver más"}</span>
+          <div
+            className="space-y-2 rounded p-3"
+            style={{ background: c.surface ?? "#fff", border: `1px solid ${c.border ?? "#ddd"}` }}
+          >
+            <div className="flex items-center justify-between">
+              <strong>{(config.modalTitle as string) || (config.triggerText as string) || "Modal"}</strong>
+              <span style={{ color: c.muted ?? c.text }}>×</span>
+            </div>
+            {Boolean(config.intro) && (
+              <p style={{ color: c.muted ?? c.text, fontSize: 12 }}>{config.intro as string}</p>
+            )}
+            {variant === "table" ? (
+              <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 12 }}>
+                <thead>
+                  <tr>
+                    {((config.columns as { label?: string }[]) ?? [{ label: "Col" }]).map((col, i) => (
+                      <th
+                        key={i}
+                        style={{ border: `1px solid ${c.border ?? "#ddd"}`, padding: "4px 8px", textAlign: "left", background: c.bg }}
+                      >
+                        {col.label || "—"}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {((config.rows as Record<string, string>[]) ?? []).slice(0, 3).map((row, ri) => (
+                    <tr key={ri}>
+                      {((config.columns as unknown[]) ?? [0]).map((_, ci) => (
+                        <td key={ci} style={{ border: `1px solid ${c.border ?? "#ddd"}`, padding: "4px 8px" }}>
+                          {row[`c${ci + 1}`] || ""}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <div className="space-y-1.5">
+                {((config.sections as { heading?: string; body?: string }[]) ?? []).map((s, i) => (
+                  <div key={i}>
+                    {s.heading && <div className="font-medium">{s.heading}</div>}
+                    {s.body && <div style={{ color: c.muted ?? c.text, fontSize: 12 }}>{s.body}</div>}
+                  </div>
+                ))}
+                {!(config.sections as unknown[])?.length && (
+                  <div style={{ color: c.muted ?? c.text, fontSize: 12 }}>(agregá secciones de contenido)</div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
