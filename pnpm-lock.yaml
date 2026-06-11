@@ -32,6 +32,9 @@ importers:
       '@nube/tiendanube':
         specifier: workspace:*
         version: link:../../packages/tiendanube
+      '@nube/workflow':
+        specifier: workspace:*
+        version: link:../../packages/workflow
       '@radix-ui/react-label':
         specifier: ^2.1.1
         version: 2.1.9(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
@@ -178,6 +181,25 @@ importers:
       zod:
         specifier: ^3.24.1
         version: 3.25.76
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.2
+        version: 22.19.20
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+
+  packages/workflow:
+    dependencies:
+      '@nube/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@nube/db':
+        specifier: workspace:*
+        version: link:../db
+      '@nube/observability':
+        specifier: workspace:*
+        version: link:../observability
     devDependencies:
       '@types/node':
         specifier: ^22.10.2

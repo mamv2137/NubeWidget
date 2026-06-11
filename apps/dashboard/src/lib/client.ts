@@ -51,7 +51,37 @@ export const api = {
     if (params.block_instance_id) qs.set("block_instance_id", params.block_instance_id);
     return fetchJson<{ points: MetricsPoint[] }>(`/api/metrics?${qs.toString()}`);
   },
+  recipes: () => fetchJson<{ recipes: RecipeDTO[] }>("/api/recipes"),
+  automations: () => fetchJson<{ automations: AutomationDTO[] }>("/api/automations"),
+  createAutomation: (input: { recipe_key: string; block_instance_id?: string }) =>
+    fetchJson<{ id: string }>("/api/automations", { method: "POST", body: JSON.stringify(input) }),
+  setAutomationStatus: (id: string, status: "active" | "paused") =>
+    fetchJson<{ id: string }>(`/api/automations/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }),
+  deleteAutomation: (id: string) =>
+    fetchJson<{ deleted: true }>(`/api/automations/${id}`, { method: "DELETE" }),
+  runs: () => fetchJson<{ runs: RunDTO[] }>("/api/automation-runs"),
 };
+
+export interface RecipeDTO {
+  key: string;
+  name: string;
+  description: string | null;
+}
+export interface AutomationDTO {
+  id: string;
+  recipeKey: string;
+  recipeName: string;
+  status: "active" | "paused";
+  actions: { type: string }[];
+}
+export interface RunDTO {
+  id: string;
+  recipeName: string;
+  status: "running" | "completed" | "failed";
+  startedAt: string;
+  error: string | null;
+  actions: { actionType: string; status: string }[];
+}
 
 export interface PlacementDTO {
   id: string;

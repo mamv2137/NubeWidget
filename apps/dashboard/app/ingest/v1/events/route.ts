@@ -1,7 +1,8 @@
 import type { NextRequest } from "next/server";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { StorefrontEventBatch } from "@nube/contracts";
 import { logger } from "@nube/observability";
+import { evaluateEventForAutomations } from "@nube/workflow";
 import { ingestBatch } from "@/lib/ingest-service";
 
 export const runtime = "nodejs";
@@ -37,9 +38,24 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const result = await ingestBatch(parsed.data);
-    log.info("ingested", { store_id: parsed.data.store_id, ...result });
-    return NextResponse.json(result, { status: 200, headers: CORS });
+    const { fresh, ...counts } = await ingestBatch(parsed.data);
+    log.info("ingested", { store_id: parsed.data.store_id, ...counts });
+
+    // Evaluate recipes AFTER responding (doesn't block the beacon). Immediate/aggregate
+    // recipes fire here; delayed ones are handled by the scheduler adapter (Design D5).
+    if (fresh.length > 0) {
+      after(async () => {
+        for (const e of fresh) {
+          try {
+            await evaluateEventForAutomations(e);
+          } catch (err) {
+            log.error("workflow evaluation failed", { err, event_id: e.event_id });
+          }
+        }
+      });
+    }
+
+    return NextResponse.json(counts, { status: 200, headers: CORS });
   } catch (err) {
     log.error("ingest failed", { err });
     return NextResponse.json({ error: "internal" }, { status: 500, headers: CORS });

@@ -79,6 +79,13 @@ _Alternative: count everything — rejected (churn risk, unbounded store)._
 `nube/event.ingested`. Inngest fans out to (a) rollup incrementer, (b) usage metering, (c) workflow
 evaluation. This keeps the hot ingest path thin and makes processing retryable/observable.
 
+> **MVP execution note (revised):** to avoid a third external infra dependency for the MVP,
+> the engine runs **immediate** and **aggregate** recipes via Next.js `after()` from the ingest
+> route (post-response, same deployment, zero extra infra). **Delayed/absence** recipes
+> ("interacted, no add-to-cart within 30m") need durable scheduling → kept as a documented
+> follow-up via an Inngest/cron adapter. The engine core is pure functions (testable, infra-free);
+> the scheduler is a thin adapter. This honors D5's extensibility while shipping 4 of 5 MVP recipes now.
+
 ### D5 — Workflow engine interprets declarative recipe specs
 A `Recipe` = `{ trigger, conditions?, actions[] }` (Zod). The engine is a single generic Inngest
 function that, on `nube/event.ingested`, loads active `automations` for that store/block, evaluates

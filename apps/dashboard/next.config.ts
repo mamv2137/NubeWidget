@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
     "@nube/db",
     "@nube/observability",
     "@nube/tiendanube",
+    "@nube/workflow",
   ],
   // postgres.js is a server-only dependency; keep it out of any edge/client bundle.
   serverExternalPackages: ["postgres"],

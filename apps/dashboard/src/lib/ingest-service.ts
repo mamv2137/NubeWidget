@@ -16,6 +16,8 @@ export interface IngestResult {
   accepted: number;
   deduped: number;
   rejected: number;
+  /** newly-inserted events (deduped), for downstream workflow evaluation. */
+  fresh: StorefrontEvent[];
 }
 
 function period(ts: string): string {
@@ -36,7 +38,7 @@ export async function ingestBatch(batch: StorefrontEventBatch): Promise<IngestRe
       .limit(1);
     const store = storeRows[0];
     if (!store || store.status !== "active") {
-      return { accepted: 0, deduped: 0, rejected: total };
+      return { accepted: 0, deduped: 0, rejected: total, fresh: [] };
     }
 
     const instances = await tx
@@ -46,7 +48,7 @@ export async function ingestBatch(batch: StorefrontEventBatch): Promise<IngestRe
     const validInstance = new Set(instances.map((i) => i.id));
 
     const valid = batch.events.filter((e) => e.store_id === batch.store_id && validInstance.has(e.block_instance_id));
-    if (valid.length === 0) return { accepted: 0, deduped: 0, rejected: total };
+    if (valid.length === 0) return { accepted: 0, deduped: 0, rejected: total, fresh: [] };
 
     // Collapse duplicate event_ids WITHIN the batch so a repeated id can't inflate rollups.
     const uniqueValid = Array.from(new Map(valid.map((e) => [e.event_id, e])).values());
@@ -69,6 +71,7 @@ export async function ingestBatch(batch: StorefrontEventBatch): Promise<IngestRe
       accepted: fresh.length,
       deduped: valid.length - fresh.length,
       rejected: total - valid.length,
+      fresh,
     };
   });
 }

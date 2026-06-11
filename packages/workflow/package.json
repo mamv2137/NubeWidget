@@ -1,0 +1,23 @@
+{
+  "name": "@nube/workflow",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "echo \"(noop) lint\"",
+    "typecheck": "tsc --noEmit",
+    "test": "echo \"(noop) test\""
+  },
+  "dependencies": {
+    "@nube/contracts": "workspace:*",
+    "@nube/db": "workspace:*",
+    "@nube/observability": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}

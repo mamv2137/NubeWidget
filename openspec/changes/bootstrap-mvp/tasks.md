@@ -40,11 +40,11 @@
 
 ## 6. Workflow engine + actions
 
-- [ ] 6.1 `@nube/workflow`: recipe spec types + generic interpreter (immediate/delayed/aggregate triggers) as Inngest fn
-- [ ] 6.2 Action registry interface + `webhook_out` and `email` handlers
-- [ ] 6.3 Automations CRUD (`/api/automations`) + recipe catalog endpoint
-- [ ] 6.4 Implement one recipe end-to-end (left email/contact → webhook/email) with run + action_execution records
-- [ ] 6.5 Dashboard automation-run history + run metering
+- [x] 6.1 `@nube/workflow`: generic recipe interpreter (immediate + aggregate inline via Next `after()`; absence/delayed deferred to a scheduler adapter — Design D5 MVP note)
+- [x] 6.2 Action registry interface + handlers (`webhook_out`, `email` functional; `whatsapp_link`, `toggle_block` working; `activate_coupon` stub for F6)
+- [x] 6.3 Automations CRUD (`/api/automations`, `/api/automations/[id]`) + recipe catalog (`/api/recipes`)
+- [x] 6.4 Recipe end-to-end verified: left-contact → webhook_out (templated) → run `completed` + action_execution `success`
+- [x] 6.5 Dashboard automation-run history (`/api/automation-runs` + Automatizaciones page) + run metering
 
 ## 7. Plans + polish
 
