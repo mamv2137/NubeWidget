@@ -17,7 +17,16 @@ function getConnectionString(): string {
   return url;
 }
 
-const queryClient = postgres(getConnectionString(), { prepare: false, max: 10 });
+const connectionString = getConnectionString();
+const isLocalDb = /@(localhost|127\.0\.0\.1|\[::1\])/.test(connectionString);
+
+const queryClient = postgres(connectionString, {
+  prepare: false,
+  // Modest pool: behind Supabase's transaction pooler each serverless instance needs few.
+  max: 5,
+  // Supabase (and its pooler) require TLS; local Postgres doesn't.
+  ssl: isLocalDb ? undefined : "require",
+});
 
 export const db = drizzle(queryClient, { schema, casing: "snake_case" });
 export type Database = typeof db;
