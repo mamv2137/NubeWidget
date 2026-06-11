@@ -60,7 +60,16 @@ export const api = {
   deleteAutomation: (id: string) =>
     fetchJson<{ deleted: true }>(`/api/automations/${id}`, { method: "DELETE" }),
   runs: () => fetchJson<{ runs: RunDTO[] }>("/api/automation-runs"),
+  searchProducts: (q: string) =>
+    fetchJson<{ products: ProductOption[] }>(`/api/tiendanube/products?q=${encodeURIComponent(q)}`),
 };
+
+export interface ProductOption {
+  id: string;
+  title: string;
+  image?: string;
+  price?: string;
+}
 
 export interface RecipeDTO {
   key: string;

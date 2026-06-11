@@ -7,7 +7,7 @@ import { getStoreSession } from "@/lib/session";
 export const dynamic = "force-dynamic";
 
 const NAV = [
-  { href: "/blocks", label: "Bloques", icon: Blocks },
+  { href: "/blocks", label: "Widgets", icon: Blocks },
   { href: "/automations", label: "Automatizaciones", icon: Workflow },
   { href: "/usage", label: "Uso & plan", icon: Gauge },
 ];

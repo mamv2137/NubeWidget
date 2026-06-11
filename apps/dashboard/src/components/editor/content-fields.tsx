@@ -1,6 +1,7 @@
 "use client";
 
-import { Trash2, Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Trash2, Plus, Search, Loader2 } from "lucide-react";
 import type { ContentField } from "@nube/blocks";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { api, type ProductOption } from "@/lib/client";
 
 type Config = Record<string, unknown>;
 
@@ -120,6 +122,8 @@ function Field({ label, required, children }: { label: string; required?: boolea
 interface ProductItem {
   id: string;
   title?: string;
+  image?: string;
+  price?: string;
 }
 
 function ProductPicker({
@@ -132,33 +136,102 @@ function ProductPicker({
   onChange: (v: ProductItem[]) => void;
 }) {
   const max = field.max ?? 99;
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<ProductOption[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      setLoading(true);
+      setError(null);
+      api
+        .searchProducts(query)
+        .then((r) => setResults(r.products))
+        .catch(() => setError("No se pudieron cargar los productos de tu tienda"))
+        .finally(() => setLoading(false));
+    }, 300);
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [query]);
+
+  const selectedIds = new Set(value.map((v) => v.id));
+
+  function add(p: ProductOption) {
+    if (selectedIds.has(p.id) || value.length >= max) return;
+    onChange([...value, { id: p.id, title: p.title, image: p.image, price: p.price }]);
+  }
+
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       <Label>{field.label}</Label>
-      <p className="text-xs text-[var(--muted-foreground)]">
-        Ingresá el ID de producto de Tiendanube (el buscador de productos llega en una próxima versión).
-      </p>
-      {value.map((item, i) => (
-        <div key={i} className="flex gap-2">
-          <Input
-            placeholder="ID de producto"
-            value={item.id}
-            onChange={(e) => onChange(value.map((v, j) => (j === i ? { ...v, id: e.target.value } : v)))}
-          />
-          <Input
-            placeholder="Título (opcional)"
-            value={item.title ?? ""}
-            onChange={(e) => onChange(value.map((v, j) => (j === i ? { ...v, title: e.target.value } : v)))}
-          />
-          <Button variant="ghost" size="icon" onClick={() => onChange(value.filter((_, j) => j !== i))}>
-            <Trash2 className="size-4" />
-          </Button>
+
+      {value.length > 0 && (
+        <div className="space-y-2">
+          {value.map((item) => (
+            <div key={item.id} className="flex items-center gap-3 rounded-md border p-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {item.image ? (
+                <img src={item.image} alt="" className="size-10 rounded object-cover" />
+              ) : (
+                <div className="size-10 rounded bg-[var(--muted)]" />
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm">{item.title || item.id}</div>
+                {item.price && <div className="text-xs text-[var(--muted-foreground)]">${item.price}</div>}
+              </div>
+              <Button variant="ghost" size="icon" onClick={() => onChange(value.filter((v) => v.id !== item.id))}>
+                <Trash2 className="size-4" />
+              </Button>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
+
       {value.length < max && (
-        <Button variant="outline" size="sm" onClick={() => onChange([...value, { id: "" }])}>
-          <Plus className="size-4" /> Agregar producto
-        </Button>
+        <div className="rounded-md border p-2">
+          <div className="flex items-center gap-2 px-1 pb-2">
+            <Search className="size-4 text-[var(--muted-foreground)]" />
+            <input
+              className="w-full bg-transparent text-sm outline-none"
+              placeholder="Buscar productos de tu tienda…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {loading && <Loader2 className="size-4 animate-spin text-[var(--muted-foreground)]" />}
+          </div>
+          {error && <p className="px-1 text-xs text-[var(--destructive)]">{error}</p>}
+          <div className="max-h-56 space-y-1 overflow-auto">
+            {results
+              .filter((p) => !selectedIds.has(p.id))
+              .map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => add(p)}
+                  className="flex w-full items-center gap-3 rounded-md p-1.5 text-left transition-colors hover:bg-[var(--accent)]"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {p.image ? (
+                    <img src={p.image} alt="" className="size-9 rounded object-cover" />
+                  ) : (
+                    <div className="size-9 rounded bg-[var(--muted)]" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm">{p.title || p.id}</div>
+                    {p.price && <div className="text-xs text-[var(--muted-foreground)]">${p.price}</div>}
+                  </div>
+                  <Plus className="size-4 text-[var(--muted-foreground)]" />
+                </button>
+              ))}
+            {!loading && results.length === 0 && (
+              <p className="px-1 py-2 text-xs text-[var(--muted-foreground)]">Sin resultados.</p>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { requireStorePage } from "@/lib/session";
 import { listInstances } from "@/lib/blocks-service";
 import { BlockStatusToggle } from "@/components/block-status-toggle";
+import { DeleteBlockButton } from "@/components/delete-block-button";
 
 export const dynamic = "force-dynamic";
 
@@ -18,14 +19,14 @@ export default async function BlocksPage() {
     <div className="mx-auto max-w-5xl p-8">
       <header className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Bloques</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Widgets</h1>
           <p className="text-sm text-[var(--muted-foreground)]">
-            Tus Smart Blocks. Activá los que quieras mostrar en tu tienda.
+            Tus Smart Widgets. Activá los que quieras mostrar en tu tienda.
           </p>
         </div>
         <Button asChild>
           <Link href="/blocks/new">
-            <Plus className="size-4" /> Nuevo bloque
+            <Plus className="size-4" /> Nuevo widget
           </Link>
         </Button>
       </header>
@@ -33,10 +34,10 @@ export default async function BlocksPage() {
       {blocks.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
-            <p className="text-[var(--muted-foreground)]">Todavía no creaste ningún bloque.</p>
+            <p className="text-[var(--muted-foreground)]">Todavía no creaste ningún widget.</p>
             <Button asChild>
               <Link href="/blocks/new">
-                <Plus className="size-4" /> Crear mi primer bloque
+                <Plus className="size-4" /> Crear mi primer widget
               </Link>
             </Button>
           </CardContent>
@@ -58,9 +59,12 @@ export default async function BlocksPage() {
                 </CardHeader>
                 <CardContent className="flex items-center justify-between">
                   <BlockStatusToggle id={b.id} active={b.status === "active"} />
-                  <Button asChild variant="outline" size="sm">
-                    <Link href={`/blocks/${b.id}`}>Editar</Link>
-                  </Button>
+                  <div className="flex items-center gap-1">
+                    <Button asChild variant="outline" size="sm">
+                      <Link href={`/blocks/${b.id}`}>Editar</Link>
+                    </Button>
+                    <DeleteBlockButton id={b.id} name={b.name} />
+                  </div>
                 </CardContent>
               </Card>
             );

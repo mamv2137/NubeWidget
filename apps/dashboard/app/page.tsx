@@ -33,7 +33,7 @@ export default async function Home({
             <a href="/api/auth/install">Conectar tienda Tiendanube</a>
           </Button>
           <p className="text-sm text-[var(--muted-foreground)]">
-            Vas a autorizar la app en Tiendanube y volver acá para crear tu primer bloque.
+            Vas a autorizar la app en Tiendanube y volver acá para crear tu primer widget.
           </p>
         </CardContent>
       </Card>

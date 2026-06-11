@@ -8,7 +8,14 @@ const configSchema = z
     ctaText: z.string().min(1).max(40),
     discountLabel: z.string().max(24).optional(),
     products: z
-      .array(z.object({ id: z.string().min(1), title: z.string().max(120).optional() }))
+      .array(
+        z.object({
+          id: z.string().min(1),
+          title: z.string().max(160).optional(),
+          image: z.string().url().optional(),
+          price: z.string().max(40).optional(),
+        }),
+      )
       .min(1)
       .max(6),
   })

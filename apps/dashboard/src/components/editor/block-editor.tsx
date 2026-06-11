@@ -18,6 +18,7 @@ import { StyleControls } from "./style-controls";
 import { PlacementEditor } from "./placement-editor";
 import { StaticPreview } from "./static-preview";
 import { BlockMetrics } from "./block-metrics";
+import { DeleteBlockButton } from "@/components/delete-block-button";
 
 export interface EditorInstance {
   id: string;
@@ -115,6 +116,7 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
           <Button onClick={save} disabled={saving || !dirty}>
             {saving && <Loader2 className="size-4 animate-spin" />} Guardar
           </Button>
+          <DeleteBlockButton id={instance.id} name={name} redirectTo="/blocks" />
         </div>
       </header>
 
