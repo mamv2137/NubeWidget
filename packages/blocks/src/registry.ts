@@ -4,9 +4,10 @@ import type { BlockDefinition, CatalogEntry, Preset } from "./types";
 import { bundleCrossSell } from "./blocks/bundle-cross-sell";
 import { trustBenefits } from "./blocks/trust-benefits";
 import { leadCapture } from "./blocks/lead-capture";
+import { smartNudge } from "./blocks/smart-nudge";
 
 /** The registry. Adding a block = add it to this array. Nothing else changes. */
-const ALL: BlockDefinition[] = [bundleCrossSell, trustBenefits, leadCapture];
+const ALL: BlockDefinition[] = [bundleCrossSell, trustBenefits, leadCapture, smartNudge];
 
 const BY_KEY: Record<string, BlockDefinition> = Object.fromEntries(ALL.map((d) => [d.key, d]));
 

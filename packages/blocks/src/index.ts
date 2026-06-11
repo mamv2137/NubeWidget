@@ -7,3 +7,4 @@ export * from "./registry";
 export { bundleCrossSell, type BundleCrossSellConfig } from "./blocks/bundle-cross-sell";
 export { trustBenefits, type TrustBenefitsConfig } from "./blocks/trust-benefits";
 export { leadCapture, type LeadCaptureConfig } from "./blocks/lead-capture";
+export { smartNudge, type SmartNudgeConfig } from "./blocks/smart-nudge";

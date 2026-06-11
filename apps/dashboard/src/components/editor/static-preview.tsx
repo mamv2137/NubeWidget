@@ -99,6 +99,20 @@ export function StaticPreview({
           <span style={cta}>{(config.buttonText as string) || "Quiero mi cupón"}</span>
         </div>
       )}
+
+      {definitionKey === "smart-nudge" && (
+        <div className="space-y-3">
+          <div className="flex items-start justify-between">
+            <strong>{(config.headline as string) || "¿Te vas? Llevate 10% OFF"}</strong>
+            <span style={{ color: c.muted ?? c.text, cursor: "pointer" }}>×</span>
+          </div>
+          {Boolean(config.message) && <p style={{ color: c.muted ?? c.text }}>{config.message as string}</p>}
+          <span style={cta}>{(config.ctaText as string) || "Mostrar mi cupón"}</span>
+          <p style={{ color: c.muted ?? c.text, fontSize: 11 }}>
+            Aparece como toast según intención ({(config.trigger as string) || "exit_intent"}).
+          </p>
+        </div>
+      )}
     </div>
   );
 }

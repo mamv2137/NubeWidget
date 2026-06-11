@@ -18,4 +18,5 @@ export const BASE_CSS = `
 .nw-form{display:flex;flex-direction:column;gap:8px}
 .nw-input{border:1px solid var(--nw-border);border-radius:var(--nw-radius);padding:8px 10px;font-size:14px;background:var(--nw-surface);color:var(--nw-text);font-family:inherit}
 .nw-success{font-weight:600}
+.nw-nudge-x{background:none;border:none;color:var(--nw-muted);font-size:18px;line-height:1;cursor:pointer;padding:0 4px}
 `;
