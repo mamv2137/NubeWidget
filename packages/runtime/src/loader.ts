@@ -1,5 +1,8 @@
 import type { PlacementLocation, RuntimeConfigResponse } from "@nube/contracts";
 
+/** Baked at build time (esbuild define). Absolute API base, or "" to derive from script src. */
+declare const __NUBE_BASE__: string;
+
 /**
  * Tiny loader registered via the Tiendanube Partners Portal (served as /rt/loader.js).
  * Tiendanube injects it with `?store=<id>`. It detects the page context, asks the config
@@ -43,7 +46,9 @@ function detectProductId(params: URLSearchParams): string | undefined {
     const script = currentScript();
     if (!script) return;
     const src = new URL(script.src, location.href);
-    const origin = src.origin;
+    // Use the baked API base if present (Tiendanube may re-host the loader on its CDN);
+    // otherwise derive it from the script's own origin (works for local/manual injection).
+    const origin = __NUBE_BASE__ || src.origin;
     const store = src.searchParams.get("store");
     if (!store) {
       console.warn("[nubewidgets] loader: missing ?store param");

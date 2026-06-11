@@ -12,6 +12,13 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const outdir = path.resolve(here, "../../apps/dashboard/public/rt");
 
+// Absolute API base baked into the loader so it works even if Tiendanube re-hosts the
+// script on its own CDN. Prefer RUNTIME_CDN_URL, else Vercel's prod domain, else "" (the
+// loader then falls back to deriving the origin from its own <script src>, fine locally).
+const apiBase =
+  process.env.RUNTIME_CDN_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
+
 const common = {
   bundle: true,
   format: "iife",
@@ -19,6 +26,7 @@ const common = {
   minify: true,
   legalComments: "none",
   logLevel: "info",
+  define: { __NUBE_BASE__: JSON.stringify(apiBase) },
 };
 
 await build({ ...common, entryPoints: { loader: path.join(here, "src/loader.ts") }, outdir });
