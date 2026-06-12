@@ -1,6 +1,6 @@
 (function () {
   var PARENT_ORIGIN = window.location.origin;
-  var state = { mode: "isolated", primaryId: null, modalOpen: false };
+  var state = { mode: "isolated", layout: "mobile", primaryId: null, modalOpen: false };
 
   function cleanup() {
     document.querySelectorAll("nube-smart-block").forEach(function (n) {
@@ -15,6 +15,11 @@
     state.mode = mode === "context" ? "context" : "isolated";
     document.body.classList.remove("nw-mode-isolated", "nw-mode-context");
     document.body.classList.add(state.mode === "context" ? "nw-mode-context" : "nw-mode-isolated");
+  }
+
+  function setLayout(layout) {
+    state.layout = layout === "desktop" ? "desktop" : "mobile";
+    document.body.classList.toggle("nw-layout-desktop", state.layout === "desktop");
   }
 
   function openPrimaryModal() {
@@ -72,6 +77,7 @@
 
     if (data.type === "nw-preview-update") {
       if (data.mode) setMode(data.mode);
+      if (data.layout) setLayout(data.layout);
       if (data.blocks) mountBlocks(data.blocks, data.primaryId, data.modalOpen);
     }
     if (data.type === "nw-preview-ping") {
