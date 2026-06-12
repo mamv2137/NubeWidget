@@ -77,8 +77,15 @@ export const renderContentModal: RenderFn = (root: HTMLElement, block: Renderabl
   });
   root.append(trigger);
 
-  // The overlay must stay INSIDE nw-root so it inherits the theme CSS vars (--nw-*), which
-  // are set as inline styles on nw-root. position:fixed still covers the full viewport.
+  // position:fixed inside Shadow DOM is anchored to the host box, not the viewport — expand
+  // the host to full-screen when open (same pattern as smart-nudge) so the overlay can center.
+  const shadow = root.getRootNode() as ShadowRoot;
+  const host = shadow.host as HTMLElement;
+  const hostStyle = document.createElement("style");
+  hostStyle.textContent =
+    ":host(.nw-modal-host-open){position:fixed;inset:0;z-index:2147483000}:host(.nw-modal-host-open) .nw-root{position:absolute;inset:0;width:100%;height:100%}";
+  shadow.appendChild(hostStyle);
+
   const closeBtn = el("button", { class: "nw-nudge-x", text: "×", attrs: { type: "button", "aria-label": "Cerrar" } });
   const header = el("div", { class: "nw-row nw-between" }, [
     el("strong", { class: "nw-title", text: cfg.modalTitle ?? cfg.triggerText ?? "" }),
@@ -95,6 +102,7 @@ export const renderContentModal: RenderFn = (root: HTMLElement, block: Renderabl
   let onKey: ((e: KeyboardEvent) => void) | null = null;
 
   function open() {
+    host.classList.add("nw-modal-host-open");
     overlay.classList.add("nw-open");
     emit("block_clicked", { action: "open_modal" });
     onKey = (e: KeyboardEvent) => {
@@ -103,6 +111,7 @@ export const renderContentModal: RenderFn = (root: HTMLElement, block: Renderabl
     document.addEventListener("keydown", onKey);
   }
   function close() {
+    host.classList.remove("nw-modal-host-open");
     overlay.classList.remove("nw-open");
     if (onKey) {
       document.removeEventListener("keydown", onKey);
