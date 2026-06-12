@@ -17,6 +17,7 @@ import { ContentFields } from "./content-fields";
 import { StyleControls } from "./style-controls";
 import { PlacementEditor } from "./placement-editor";
 import { StaticPreview } from "./static-preview";
+import { RuntimePreview } from "./runtime-preview";
 import { BlockMetrics } from "./block-metrics";
 import { DeleteBlockButton } from "@/components/delete-block-button";
 
@@ -165,11 +166,26 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
               <Smartphone className="size-4" /> Móvil
             </Button>
           </div>
-          <div className={`mx-auto w-full ${device === "mobile" ? "max-w-[360px]" : "max-w-xl"}`}>
-            <StaticPreview definitionKey={instance.definitionKey} variant={variant} theme={theme} config={config} />
+          <div className="mx-auto w-full">
+            {instance.definitionKey === "content-modal" ? (
+              <RuntimePreview
+                instanceId={instance.id}
+                definitionKey={instance.definitionKey}
+                variant={variant}
+                theme={theme}
+                config={config}
+                device={device}
+              />
+            ) : (
+              <div className={device === "mobile" ? "max-w-[360px]" : "max-w-xl"}>
+                <StaticPreview definitionKey={instance.definitionKey} variant={variant} theme={theme} config={config} />
+              </div>
+            )}
           </div>
-          <p className="mx-auto mt-4 text-center text-xs text-[var(--muted-foreground)]">
-            Vista previa estática · los eventos no se registran. El render real llega con el runtime.
+          <p className="mx-auto mt-4 max-w-lg text-center text-xs text-[var(--muted-foreground)]">
+            {instance.definitionKey === "content-modal"
+              ? "Vista previa interactiva con el runtime real · los eventos no se registran."
+              : "Vista previa estática · los eventos no se registran."}
           </p>
           <BlockMetrics blockId={instance.id} />
         </div>
