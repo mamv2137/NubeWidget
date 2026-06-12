@@ -40,12 +40,17 @@ export function RuntimePreview(props: RuntimePreviewProps) {
     [props.instanceId, props.definitionKey, props.variant, props.theme, props.config, props.anchor],
   );
 
-  const postUpdate = useCallback(() => {
+  const postToIframe = useCallback((message: unknown) => {
     const win = iframeRef.current?.contentWindow;
-    if (!win || !readyRef.current) return;
+    if (!win) return;
+    win.postMessage(message, window.location.origin);
+  }, []);
+
+  const postUpdate = useCallback(() => {
+    if (!readyRef.current) return;
     const block = JSON.parse(payload) as RenderableBlock;
-    win.postMessage({ type: "nw-preview-update", block }, window.location.origin);
-  }, [payload]);
+    postToIframe({ type: "nw-preview-update", block });
+  }, [payload, postToIframe]);
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -54,11 +59,20 @@ export function RuntimePreview(props: RuntimePreviewProps) {
         readyRef.current = true;
         setLoading(false);
         postUpdate();
+      } else if (e.data?.type === "nw-preview-mounted") {
+        readyRef.current = true;
+        setLoading(false);
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [postUpdate]);
+
+  // Ping iframe after mount in case the ready message fired before the listener attached.
+  useEffect(() => {
+    const timer = window.setTimeout(() => postToIframe({ type: "nw-preview-ping" }), 0);
+    return () => window.clearTimeout(timer);
+  }, [postToIframe]);
 
   useEffect(() => {
     if (!readyRef.current) return;
@@ -81,10 +95,6 @@ export function RuntimePreview(props: RuntimePreviewProps) {
         title="Vista previa interactiva"
         className="w-full rounded-lg border bg-white shadow-sm"
         style={{ height: 640, minHeight: 480 }}
-        onLoad={() => {
-          readyRef.current = false;
-          setLoading(true);
-        }}
       />
     </div>
   );

@@ -79,19 +79,24 @@
           }
           cleanup();
           window.NubeWidgets.mount({
+            preview: true,
             response: {
               storeId: "00000000-0000-0000-0000-000000000000",
               location: "pdp",
-              ingestUrl: "https://localhost/noop",
+              ingestUrl: window.location.origin + "/ingest/v1/events",
               blocks: [block],
             },
           });
+          window.parent.postMessage({ type: "nw-preview-mounted" }, PARENT_ORIGIN);
         }
 
         window.addEventListener("message", function (e) {
           if (e.origin !== PARENT_ORIGIN) return;
           if (e.data && e.data.type === "nw-preview-update" && e.data.block) {
             mountBlock(e.data.block);
+          }
+          if (e.data && e.data.type === "nw-preview-ping") {
+            window.parent.postMessage({ type: "nw-preview-ready" }, PARENT_ORIGIN);
           }
         });
 

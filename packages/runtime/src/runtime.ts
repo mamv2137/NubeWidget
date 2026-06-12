@@ -11,19 +11,25 @@ import { insertAt, resolveAnchor } from "./anchors";
 interface BootPayload {
   response: RuntimeConfigResponse;
   productId?: string;
+  /** Dashboard live preview — skip network event ingestion. */
+  preview?: boolean;
 }
 
+const noopEmitter = { emit: () => {}, flush: () => {} };
+
 export function mount(boot: BootPayload): void {
-  const { response, productId } = boot;
+  const { response, productId, preview } = boot;
   if (!response.blocks.length) return;
 
   defineSmartBlock();
-  const emitter = createEmitter({
-    storeId: response.storeId,
-    ingestUrl: response.ingestUrl,
-    location: response.location,
-    productId,
-  });
+  const emitter = preview
+    ? noopEmitter
+    : createEmitter({
+        storeId: response.storeId,
+        ingestUrl: response.ingestUrl,
+        location: response.location,
+        productId,
+      });
 
   const ordered = [...response.blocks].sort((a, b) => b.priority - a.priority);
   for (const block of ordered) {
