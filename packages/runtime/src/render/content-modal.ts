@@ -1,5 +1,16 @@
 import type { RenderableBlock } from "@nube/contracts";
+import { MODAL_PORTAL_CSS } from "../css";
 import { el, type BlockEmit, type RenderFn } from "./dom";
+
+const PORTAL_STYLE_ID = "nw-modal-portal-styles";
+
+function ensurePortalStyles(): void {
+  if (document.getElementById(PORTAL_STYLE_ID)) return;
+  const style = document.createElement("style");
+  style.id = PORTAL_STYLE_ID;
+  style.textContent = MODAL_PORTAL_CSS;
+  document.head.appendChild(style);
+}
 
 interface Section {
   heading?: string;
@@ -77,15 +88,6 @@ export const renderContentModal: RenderFn = (root: HTMLElement, block: Renderabl
   });
   root.append(trigger);
 
-  // position:fixed inside Shadow DOM is anchored to the host box, not the viewport — expand
-  // the host to full-screen when open (same pattern as smart-nudge) so the overlay can center.
-  const shadow = root.getRootNode() as ShadowRoot;
-  const host = shadow.host as HTMLElement;
-  const hostStyle = document.createElement("style");
-  hostStyle.textContent =
-    ":host(.nw-modal-host-open){position:fixed;inset:0;z-index:2147483000}:host(.nw-modal-host-open) .nw-root{position:absolute;inset:0;width:100%;height:100%}";
-  shadow.appendChild(hostStyle);
-
   const closeBtn = el("button", { class: "nw-nudge-x", text: "×", attrs: { type: "button", "aria-label": "Cerrar" } });
   const header = el("div", { class: "nw-row nw-between" }, [
     el("strong", { class: "nw-title", text: cfg.modalTitle ?? cfg.triggerText ?? "" }),
@@ -102,7 +104,9 @@ export const renderContentModal: RenderFn = (root: HTMLElement, block: Renderabl
   let onKey: ((e: KeyboardEvent) => void) | null = null;
 
   function open() {
-    host.classList.add("nw-modal-host-open");
+    ensurePortalStyles();
+    overlay.style.cssText = root.style.cssText;
+    document.body.appendChild(overlay);
     overlay.classList.add("nw-open");
     emit("block_clicked", { action: "open_modal" });
     onKey = (e: KeyboardEvent) => {
@@ -111,8 +115,9 @@ export const renderContentModal: RenderFn = (root: HTMLElement, block: Renderabl
     document.addEventListener("keydown", onKey);
   }
   function close() {
-    host.classList.remove("nw-modal-host-open");
     overlay.classList.remove("nw-open");
+    overlay.style.cssText = "";
+    root.appendChild(overlay);
     if (onKey) {
       document.removeEventListener("keydown", onKey);
       onKey = null;
