@@ -3,6 +3,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import type { RenderableBlock, ThemeTokens } from "@nube/contracts";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
+import { api } from "@/lib/client";
+
+export type PreviewCanvasMode = "isolated" | "context";
+export type PreviewViewport = 375 | 768 | 1280;
 
 export interface RuntimePreviewProps {
   instanceId: string;
@@ -10,47 +18,118 @@ export interface RuntimePreviewProps {
   variant: string;
   theme: ThemeTokens;
   config: Record<string, unknown>;
-  device: "desktop" | "mobile";
+}
+
+interface ContextBlock {
+  id: string;
+  name: string;
+  definitionKey: string;
+  structuralVariant: string;
+  theme: ThemeTokens;
+  config: Record<string, unknown>;
+  priority: number;
   anchor?: string | null;
 }
 
-function toRenderableBlock(props: RuntimePreviewProps): RenderableBlock {
+const VIEWPORTS: { w: PreviewViewport; label: string }[] = [
+  { w: 375, label: "375" },
+  { w: 768, label: "768" },
+  { w: 1280, label: "1280" },
+];
+
+const ISOLATED_ANCHOR = "#nw-isolated-anchor";
+const PDP_ANCHOR = "#nw-pdp-product-info";
+
+function toRenderable(
+  id: string,
+  definitionKey: string,
+  variant: string,
+  theme: ThemeTokens,
+  config: Record<string, unknown>,
+  priority: number,
+  anchor?: string | null,
+): RenderableBlock {
   return {
-    instance_id: props.instanceId,
-    definition_key: props.definitionKey,
-    structural_variant: props.variant,
-    theme: props.theme,
-    config: props.config,
-    priority: 0,
-    ...(props.anchor ? { anchor: props.anchor } : {}),
+    instance_id: id,
+    definition_key: definitionKey,
+    structural_variant: variant,
+    theme,
+    config,
+    priority,
+    ...(anchor ? { anchor } : {}),
   };
 }
 
-/**
- * Live storefront preview: mounts the real runtime Web Component inside an iframe with a
- * generic fake PDP. Keeps modal portals contained and matches production rendering.
- */
 export function RuntimePreview(props: RuntimePreviewProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const readyRef = useRef(false);
   const [loading, setLoading] = useState(true);
+  const [canvasMode, setCanvasMode] = useState<PreviewCanvasMode>("isolated");
+  const [viewport, setViewport] = useState<PreviewViewport>(1280);
+  const [modalPreviewOpen, setModalPreviewOpen] = useState(false);
+  const [contextBlocks, setContextBlocks] = useState<ContextBlock[]>([]);
+  const [enabledIds, setEnabledIds] = useState<Set<string>>(new Set());
 
-  const payload = useMemo(
-    () => JSON.stringify(toRenderableBlock(props)),
-    [props.instanceId, props.definitionKey, props.variant, props.theme, props.config, props.anchor],
+  useEffect(() => {
+    api
+      .previewContext()
+      .then((r) => {
+        setContextBlocks(r.blocks);
+        setEnabledIds(new Set(r.blocks.map((b) => b.id)));
+      })
+      .catch(() => setContextBlocks([]));
+  }, []);
+
+  const blocksPayload = useMemo(() => {
+    const anchor = canvasMode === "isolated" ? ISOLATED_ANCHOR : PDP_ANCHOR;
+    const primary = toRenderable(
+      props.instanceId,
+      props.definitionKey,
+      props.variant,
+      props.theme,
+      props.config,
+      9999,
+      anchor,
+    );
+
+    if (canvasMode === "isolated") return [primary];
+
+    const siblings = contextBlocks
+      .filter((b) => b.id !== props.instanceId && enabledIds.has(b.id))
+      .map((b) =>
+        toRenderable(
+          b.id,
+          b.definitionKey,
+          b.structuralVariant,
+          b.theme as ThemeTokens,
+          b.config as Record<string, unknown>,
+          b.priority,
+          b.anchor ?? PDP_ANCHOR,
+        ),
+      );
+
+    return [...siblings, primary].sort((a, b) => b.priority - a.priority);
+  }, [canvasMode, contextBlocks, enabledIds, props]);
+
+  const messagePayload = useMemo(
+    () =>
+      JSON.stringify({
+        mode: canvasMode,
+        blocks: blocksPayload,
+        primaryId: props.instanceId,
+        modalOpen: modalPreviewOpen,
+      }),
+    [canvasMode, blocksPayload, props.instanceId, modalPreviewOpen],
   );
 
   const postToIframe = useCallback((message: unknown) => {
-    const win = iframeRef.current?.contentWindow;
-    if (!win) return;
-    win.postMessage(message, window.location.origin);
+    iframeRef.current?.contentWindow?.postMessage(message, window.location.origin);
   }, []);
 
   const postUpdate = useCallback(() => {
     if (!readyRef.current) return;
-    const block = JSON.parse(payload) as RenderableBlock;
-    postToIframe({ type: "nw-preview-update", block });
-  }, [payload, postToIframe]);
+    postToIframe({ type: "nw-preview-update", ...JSON.parse(messagePayload) });
+  }, [messagePayload, postToIframe]);
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
@@ -68,7 +147,6 @@ export function RuntimePreview(props: RuntimePreviewProps) {
     return () => window.removeEventListener("message", onMessage);
   }, [postUpdate]);
 
-  // Ping iframe after mount in case the ready message fired before the listener attached.
   useEffect(() => {
     const timer = window.setTimeout(() => postToIframe({ type: "nw-preview-ping" }), 0);
     return () => window.clearTimeout(timer);
@@ -78,24 +156,103 @@ export function RuntimePreview(props: RuntimePreviewProps) {
     if (!readyRef.current) return;
     const timer = window.setTimeout(postUpdate, 180);
     return () => window.clearTimeout(timer);
-  }, [payload, postUpdate]);
+  }, [messagePayload, postUpdate]);
 
-  const maxWidth = props.device === "mobile" ? 360 : 720;
+  const siblingToggles = contextBlocks.filter((b) => b.id !== props.instanceId);
 
   return (
-    <div className="relative mx-auto w-full" style={{ maxWidth }}>
-      {loading && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-white/80">
-          <Loader2 className="size-6 animate-spin text-[var(--muted-foreground)]" />
+    <div className="flex w-full flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-white p-2">
+        <div className="flex rounded-md border p-0.5">
+          <Button
+            type="button"
+            size="sm"
+            variant={canvasMode === "isolated" ? "secondary" : "ghost"}
+            className="h-7 text-xs"
+            onClick={() => setCanvasMode("isolated")}
+          >
+            Aislado
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={canvasMode === "context" ? "secondary" : "ghost"}
+            className="h-7 text-xs"
+            onClick={() => setCanvasMode("context")}
+          >
+            Contexto PDP
+          </Button>
+        </div>
+
+        <div className="flex rounded-md border p-0.5">
+          {VIEWPORTS.map(({ w, label }) => (
+            <Button
+              key={w}
+              type="button"
+              size="sm"
+              variant={viewport === w ? "secondary" : "ghost"}
+              className="h-7 min-w-[3rem] px-2 text-xs tabular-nums"
+              onClick={() => setViewport(w)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-2 border-l pl-2">
+          <Switch id="modal-open" checked={modalPreviewOpen} onCheckedChange={setModalPreviewOpen} />
+          <Label htmlFor="modal-open" className="cursor-pointer text-xs">
+            Modal abierto
+          </Label>
+        </div>
+      </div>
+
+      {canvasMode === "context" && siblingToggles.length > 0 && (
+        <div className="rounded-lg border bg-white p-3">
+          <p className="mb-2 text-xs font-medium text-[var(--muted-foreground)]">Otros bloques PDP activos</p>
+          <div className="flex flex-wrap gap-2">
+            {siblingToggles.map((b) => (
+              <label
+                key={b.id}
+                className={cn(
+                  "flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs",
+                  enabledIds.has(b.id) && "border-[var(--primary)] bg-[var(--accent)]",
+                )}
+              >
+                <input
+                  type="checkbox"
+                  className="size-3.5 accent-[var(--primary)]"
+                  checked={enabledIds.has(b.id)}
+                  onChange={(e) => {
+                    setEnabledIds((prev) => {
+                      const next = new Set(prev);
+                      if (e.target.checked) next.add(b.id);
+                      else next.delete(b.id);
+                      return next;
+                    });
+                  }}
+                />
+                {b.name}
+              </label>
+            ))}
+          </div>
         </div>
       )}
-      <iframe
-        ref={iframeRef}
-        src="/preview/pdp-frame.html"
-        title="Vista previa interactiva"
-        className="w-full rounded-lg border bg-white shadow-sm"
-        style={{ height: 640, minHeight: 480 }}
-      />
+
+      <div className="relative mx-auto w-full overflow-x-auto" style={{ maxWidth: viewport }}>
+        {loading && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-white/80">
+            <Loader2 className="size-6 animate-spin text-[var(--muted-foreground)]" />
+          </div>
+        )}
+        <iframe
+          ref={iframeRef}
+          src="/preview/frame.html"
+          title="Vista previa interactiva"
+          className="w-full rounded-lg border bg-white shadow-sm"
+          style={{ width: viewport, maxWidth: "100%", height: 640, minHeight: 480 }}
+        />
+      </div>
     </div>
   );
 }

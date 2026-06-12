@@ -1,6 +1,7 @@
 import type {
   CreateBlockInstanceInput,
   MetricsPoint,
+  ThemeTokens,
   UpdateBlockInstanceInput,
   UpdatePlacementInput,
   UpsertPlacementInput,
@@ -37,6 +38,19 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   catalog: () => fetchJson<{ blocks: CatalogEntry[] }>("/api/catalog"),
+  previewContext: () =>
+    fetchJson<{
+      blocks: {
+        id: string;
+        name: string;
+        definitionKey: string;
+        structuralVariant: string;
+        theme: ThemeTokens;
+        config: Record<string, unknown>;
+        priority: number;
+        anchor?: string | null;
+      }[];
+    }>("/api/blocks/preview-context"),
   createBlock: (input: CreateBlockInstanceInput) =>
     fetchJson<{ id: string }>("/api/blocks", { method: "POST", body: JSON.stringify(input) }),
   updateBlock: (id: string, input: UpdateBlockInstanceInput) =>

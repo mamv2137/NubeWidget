@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Loader2, Check, Monitor, Smartphone } from "lucide-react";
+import { ArrowLeft, Loader2, Check } from "lucide-react";
 import type { ThemeTokens } from "@nube/contracts";
 import type { CatalogEntry } from "@nube/blocks";
 import { Button } from "@/components/ui/button";
@@ -42,7 +42,6 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
   const [variant, setVariant] = useState(instance.structuralVariant);
   const [theme, setTheme] = useState<ThemeTokens>(instance.theme);
   const [config, setConfig] = useState<Record<string, unknown>>(instance.config);
-  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
 
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -147,6 +146,7 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
                 theme={theme}
                 variant={variant}
                 variants={catalog.structuralVariants}
+                contentFields={catalog.contentFields}
                 onThemeChange={setTheme}
                 onVariantChange={setVariant}
               />
@@ -157,16 +157,8 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
           </Tabs>
         </div>
 
-        <div className="flex flex-col overflow-auto bg-[var(--muted)] p-6">
-          <div className="mb-4 flex items-center gap-2">
-            <Button variant={device === "desktop" ? "secondary" : "ghost"} size="sm" onClick={() => setDevice("desktop")}>
-              <Monitor className="size-4" /> Desktop
-            </Button>
-            <Button variant={device === "mobile" ? "secondary" : "ghost"} size="sm" onClick={() => setDevice("mobile")}>
-              <Smartphone className="size-4" /> Móvil
-            </Button>
-          </div>
-          <div className="mx-auto w-full">
+        <div className="flex flex-1 flex-col overflow-auto bg-[var(--muted)] p-6">
+          <div className="mx-auto w-full max-w-[1280px]">
             {instance.definitionKey === "content-modal" ? (
               <RuntimePreview
                 instanceId={instance.id}
@@ -174,12 +166,9 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
                 variant={variant}
                 theme={theme}
                 config={config}
-                device={device}
               />
             ) : (
-              <div className={device === "mobile" ? "max-w-[360px]" : "max-w-xl"}>
-                <StaticPreview definitionKey={instance.definitionKey} variant={variant} theme={theme} config={config} />
-              </div>
+              <StaticPreview definitionKey={instance.definitionKey} variant={variant} theme={theme} config={config} />
             )}
           </div>
           <p className="mx-auto mt-4 max-w-lg text-center text-xs text-[var(--muted-foreground)]">

@@ -1,16 +1,15 @@
 import type { RenderableBlock } from "@nube/contracts";
 import { MODAL_PORTAL_CSS } from "../css";
-import { themeVarsFromElement, varsToCssText } from "../theme";
+import { modalAnimationCss, themeVarsFromElement, varsToCssText } from "../theme";
 import { el, type BlockEmit, type RenderFn } from "./dom";
 
 const PORTAL_STYLE_ID = "nw-modal-portal-styles";
 
-function ensurePortalStyles(): void {
-  if (document.getElementById(PORTAL_STYLE_ID)) return;
-  const style = document.createElement("style");
+function ensurePortalStyles(modalAnimation?: string): void {
+  const style = document.getElementById(PORTAL_STYLE_ID) ?? document.createElement("style");
   style.id = PORTAL_STYLE_ID;
-  style.textContent = MODAL_PORTAL_CSS;
-  document.head.appendChild(style);
+  style.textContent = MODAL_PORTAL_CSS + modalAnimationCss(modalAnimation ?? "scale");
+  if (!style.parentElement) document.head.appendChild(style);
 }
 
 interface Section {
@@ -29,6 +28,7 @@ interface Config {
   modalTitle?: string;
   intro?: string;
   overlayOpacity?: number;
+  modalAnimation?: string;
   sections?: Section[];
   columns?: { label?: string }[];
   rows?: Row[];
@@ -90,6 +90,10 @@ function buildSections(cfg: Config): HTMLElement {
  */
 export const renderContentModal: RenderFn = (root: HTMLElement, block: RenderableBlock, emit: BlockEmit) => {
   const cfg = block.config as Config;
+  const shadow = root.getRootNode() as ShadowRoot;
+  const modalAnimStyle = document.createElement("style");
+  modalAnimStyle.textContent = modalAnimationCss(cfg.modalAnimation ?? "scale");
+  shadow.appendChild(modalAnimStyle);
 
   // The placement should show a bare button, not a bordered card — neutralize the root chrome.
   root.style.background = "transparent";
@@ -120,7 +124,7 @@ export const renderContentModal: RenderFn = (root: HTMLElement, block: Renderabl
   let onKey: ((e: KeyboardEvent) => void) | null = null;
 
   function open() {
-    ensurePortalStyles();
+    ensurePortalStyles(cfg.modalAnimation);
     applyPortalTheme(overlay, root, cfg.overlayOpacity);
     document.body.appendChild(overlay);
     overlay.classList.add("nw-open");

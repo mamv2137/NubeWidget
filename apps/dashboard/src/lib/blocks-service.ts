@@ -198,3 +198,46 @@ export async function deletePlacement(storeId: string, placementId: string) {
     return { deleted: true };
   });
 }
+
+/** Active blocks with an enabled PDP placement — for editor context preview. */
+export function listPdpPreviewBlocks(storeId: string) {
+  return withStore(storeId, async (tx) => {
+    const instances = await tx
+      .select()
+      .from(schema.blockInstances)
+      .where(and(eq(schema.blockInstances.storeId, storeId), eq(schema.blockInstances.status, "active")));
+
+    const placements = await tx
+      .select()
+      .from(schema.placements)
+      .where(
+        and(
+          eq(schema.placements.storeId, storeId),
+          eq(schema.placements.location, "pdp"),
+          eq(schema.placements.enabled, true),
+        ),
+      );
+
+    const placementByInstance = new Map<string, (typeof placements)[number]>();
+    for (const p of placements) {
+      const prev = placementByInstance.get(p.blockInstanceId);
+      if (!prev || p.priority > prev.priority) placementByInstance.set(p.blockInstanceId, p);
+    }
+
+    return instances
+      .filter((i) => placementByInstance.has(i.id))
+      .map((i) => {
+        const p = placementByInstance.get(i.id)!;
+        return {
+          id: i.id,
+          name: i.name,
+          definitionKey: i.definitionKey,
+          structuralVariant: i.structuralVariant,
+          theme: i.theme,
+          config: i.config,
+          priority: p.priority,
+          anchor: p.anchor,
+        };
+      });
+  });
+}

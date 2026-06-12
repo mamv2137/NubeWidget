@@ -53,14 +53,24 @@ export function themeVarsFromElement(el: HTMLElement): Record<string, string> {
   return vars;
 }
 
-/** Entrance animation keyframes keyed by the bounded `animation` token. */
+const ANIMATION_KEYFRAMES =
+  "@keyframes nw-fade{from{opacity:0}to{opacity:1}}@keyframes nw-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes nw-scale{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}";
+
+const ANIMATION_RULES: Record<string, string> = {
+  none: "",
+  fade: "animation:nw-fade .25s ease-out both",
+  "slide-up": "animation:nw-up .28s ease-out both",
+  scale: "animation:nw-scale .22s ease-out both",
+};
+
+/** Entrance animation for block chrome (`.nw-root`). */
 export function animationCss(animation: string): string {
-  const base = "@keyframes nw-fade{from{opacity:0}to{opacity:1}}@keyframes nw-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes nw-scale{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}";
-  const map: Record<string, string> = {
-    none: "",
-    fade: "animation:nw-fade .25s ease-out both",
-    "slide-up": "animation:nw-up .28s ease-out both",
-    scale: "animation:nw-scale .22s ease-out both",
-  };
-  return `${base}@media (prefers-reduced-motion:no-preference){.nw-root{${map[animation] ?? ""}}}`;
+  const rule = ANIMATION_RULES[animation] ?? "";
+  return `${ANIMATION_KEYFRAMES}@media (prefers-reduced-motion:no-preference){.nw-root{${rule}}}`;
+}
+
+/** Entrance animation for the modal dialog when the overlay opens. */
+export function modalAnimationCss(animation: string): string {
+  const rule = ANIMATION_RULES[animation] ?? "";
+  return `${ANIMATION_KEYFRAMES}@media (prefers-reduced-motion:no-preference){.nw-modal-overlay.nw-open .nw-modal{${rule}}}`;
 }

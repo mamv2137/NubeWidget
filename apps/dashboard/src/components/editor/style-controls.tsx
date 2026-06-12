@@ -2,7 +2,7 @@
 
 import { AlertTriangle } from "lucide-react";
 import type { ThemeTokens } from "@nube/contracts";
-import type { StructuralVariant } from "@nube/blocks";
+import type { ContentField, StructuralVariant } from "@nube/blocks";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -21,12 +21,14 @@ export function StyleControls({
   theme,
   variant,
   variants,
+  contentFields,
   onThemeChange,
   onVariantChange,
 }: {
   theme: ThemeTokens;
   variant: string;
   variants: StructuralVariant[];
+  contentFields?: ContentField[];
   onThemeChange: (t: ThemeTokens) => void;
   onVariantChange: (v: string) => void;
 }) {
@@ -42,6 +44,10 @@ export function StyleControls({
 
   const textContrast = contrastRatio(theme.colors.text, theme.colors.bg);
   const ctaContrast = contrastRatio(theme.colors.accentText ?? "#ffffff", theme.colors.accent);
+
+  const variantContentHints = (contentFields ?? [])
+    .filter((f) => f.variants?.includes(variant))
+    .map((f) => f.label);
 
   return (
     <div className="space-y-6">
@@ -63,6 +69,15 @@ export function StyleControls({
             </button>
           ))}
         </div>
+        {variantContentHints.length > 0 && (
+          <div className="flex gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+            <span>
+              Configurá <strong>{variantContentHints.join(", ")}</strong> en la pestaña{" "}
+              <strong>Contenido</strong>.
+            </span>
+          </div>
+        )}
       </section>
 
       <section className="space-y-3">

@@ -32,6 +32,8 @@ const configSchema = z
     intro: z.string().max(300).optional(),
     /** backdrop scrim strength (0 = transparent, 100 = solid black). */
     overlayOpacity: z.number().int().min(0).max(100).optional(),
+    /** dialog entrance when the modal opens. */
+    modalAnimation: z.enum(["none", "fade", "slide-up", "scale"]).optional(),
     /** "rich" variant content. */
     sections: z.array(sectionSchema).max(12).optional(),
     /** "table" variant: column headers (drive how many cells render per row). */
@@ -62,6 +64,17 @@ export const contentModal: BlockDefinition<ContentModalConfig> = {
       max: 100,
       step: 5,
       help: "Qué tan oscuro se ve el fondo detrás del modal al abrirlo.",
+    },
+    {
+      kind: "select",
+      key: "modalAnimation",
+      label: "Animación del modal",
+      options: [
+        { value: "none", label: "Sin animación" },
+        { value: "fade", label: "Fundido" },
+        { value: "slide-up", label: "Deslizar hacia arriba" },
+        { value: "scale", label: "Escala" },
+      ],
     },
     {
       kind: "repeater",
@@ -118,6 +131,7 @@ export const contentModal: BlockDefinition<ContentModalConfig> = {
         modalTitle: "Guía de talles",
         intro: "Medí sobre una prenda que ya tengas y compará con la tabla.",
         overlayOpacity: 50,
+        modalAnimation: "scale",
         columns: [{ label: "Talle" }, { label: "Pecho (cm)" }, { label: "Largo (cm)" }],
         rows: [
           { c1: "S", c2: "92-96", c3: "68" },
@@ -137,6 +151,7 @@ export const contentModal: BlockDefinition<ContentModalConfig> = {
         triggerText: "Más información",
         modalTitle: "Sobre este producto",
         overlayOpacity: 60,
+        modalAnimation: "fade",
         sections: [
           { heading: "Materiales", body: "Algodón 100% premium, prelavado." },
           { heading: "Cuidados", body: "Lavar a máquina con agua fría. No usar secadora." },
