@@ -9,6 +9,7 @@ import {
 import type {
   CreateBlockInstanceInput,
   UpdateBlockInstanceInput,
+  UpdatePlacementInput,
   UpsertPlacementInput,
 } from "@nube/contracts";
 import { badRequest, notFound, unprocessable, zodToDetails } from "./api";
@@ -158,10 +159,31 @@ export async function createPlacement(
         blockInstanceId,
         location: input.location,
         rules: input.rules,
+        anchor: input.anchor ?? null,
         priority: input.priority,
         enabled: input.enabled,
       })
       .returning();
+    return rows[0]!;
+  });
+}
+
+export async function updatePlacement(
+  storeId: string,
+  placementId: string,
+  input: UpdatePlacementInput,
+) {
+  return withStore(storeId, async (tx) => {
+    const rows = await tx
+      .update(schema.placements)
+      .set({
+        ...(input.anchor !== undefined ? { anchor: input.anchor ?? null } : {}),
+        ...(input.priority !== undefined ? { priority: input.priority } : {}),
+        ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
+      })
+      .where(and(eq(schema.placements.id, placementId), eq(schema.placements.storeId, storeId)))
+      .returning();
+    if (rows.length === 0) throw notFound("Ubicación no encontrada");
     return rows[0]!;
   });
 }

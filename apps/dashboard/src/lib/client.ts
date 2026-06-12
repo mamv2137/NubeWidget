@@ -2,6 +2,7 @@ import type {
   CreateBlockInstanceInput,
   MetricsPoint,
   UpdateBlockInstanceInput,
+  UpdatePlacementInput,
   UpsertPlacementInput,
 } from "@nube/contracts";
 import type { CatalogEntry } from "@nube/blocks";
@@ -44,6 +45,8 @@ export const api = {
   listPlacements: (id: string) => fetchJson<{ placements: PlacementDTO[] }>(`/api/blocks/${id}/placements`),
   createPlacement: (id: string, input: UpsertPlacementInput) =>
     fetchJson<PlacementDTO>(`/api/blocks/${id}/placements`, { method: "POST", body: JSON.stringify(input) }),
+  updatePlacement: (placementId: string, input: UpdatePlacementInput) =>
+    fetchJson<PlacementDTO>(`/api/placements/${placementId}`, { method: "PATCH", body: JSON.stringify(input) }),
   deletePlacement: (placementId: string) =>
     fetchJson<{ deleted: true }>(`/api/placements/${placementId}`, { method: "DELETE" }),
   metrics: (params: { block_instance_id?: string; from: string; to: string }) => {
@@ -96,6 +99,7 @@ export interface PlacementDTO {
   id: string;
   location: "pdp" | "cart";
   rules: { match: "all" | "any"; conditions: { type: string; op: string; values: string[] }[] };
+  anchor: string | null;
   priority: number;
   enabled: boolean;
 }

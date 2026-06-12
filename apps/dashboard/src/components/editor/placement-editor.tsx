@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Trash2, Plus, Loader2 } from "lucide-react";
-import type { PlacementLocation } from "@nube/contracts";
+import { ANCHOR_PRESETS, anchorPresetId, anchorPresetLabel, type PlacementLocation } from "@nube/contracts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,56 @@ import { api, ClientApiError, type PlacementDTO } from "@/lib/client";
 
 const LOCATION_LABEL: Record<PlacementLocation, string> = { pdp: "Página de producto (PDP)", cart: "Carrito" };
 const COND_LABEL: Record<string, string> = { product: "Producto", category: "Categoría", tag: "Tag" };
+
+function resolveAnchorValue(presetId: string, customSelector: string, location: PlacementLocation): string | null {
+  if (presetId === "custom") {
+    const trimmed = customSelector.trim();
+    return trimmed || null;
+  }
+  const preset = ANCHOR_PRESETS[location].find((p) => p.id === presetId);
+  return preset?.selector ?? null;
+}
+
+function AnchorPicker({
+  location,
+  presetId,
+  customSelector,
+  onPresetChange,
+  onCustomChange,
+}: {
+  location: PlacementLocation;
+  presetId: string;
+  customSelector: string;
+  onPresetChange: (id: string) => void;
+  onCustomChange: (value: string) => void;
+}) {
+  const presets = ANCHOR_PRESETS[location];
+  const active = presetId === "custom" ? null : presets.find((p) => p.id === presetId);
+
+  return (
+    <div className="space-y-2">
+      <Select value={presetId} onValueChange={onPresetChange}>
+        <SelectTrigger><SelectValue placeholder="Posición en la página" /></SelectTrigger>
+        <SelectContent>
+          {presets.map((p) => (
+            <SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>
+          ))}
+          <SelectItem value="custom">Selector personalizado…</SelectItem>
+        </SelectContent>
+      </Select>
+      {active && (
+        <p className="text-xs text-[var(--muted-foreground)]">{active.description}</p>
+      )}
+      {presetId === "custom" && (
+        <Input
+          placeholder="Ej: #product-form, .mi-bloque"
+          value={customSelector}
+          onChange={(e) => onCustomChange(e.target.value)}
+        />
+      )}
+    </div>
+  );
+}
 
 export function PlacementEditor({
   blockId,
@@ -27,7 +77,10 @@ export function PlacementEditor({
   const [location, setLocation] = useState<PlacementLocation>(supportedPlacements[0] ?? "pdp");
   const [condType, setCondType] = useState<"all" | "product" | "category" | "tag">("all");
   const [values, setValues] = useState("");
+  const [anchorPreset, setAnchorPreset] = useState("auto");
+  const [customAnchor, setCustomAnchor] = useState("");
   const [adding, setAdding] = useState(false);
+  const [savingAnchorId, setSavingAnchorId] = useState<string | null>(null);
 
   useEffect(() => {
     api.listPlacements(blockId).then((r) => setPlacements(r.placements)).catch(() => setError("No se pudieron cargar las ubicaciones")).finally(() => setLoading(false));
@@ -41,15 +94,19 @@ export function PlacementEditor({
         condType === "all"
           ? []
           : [{ type: condType, op: "in" as const, values: values.split(",").map((v) => v.trim()).filter(Boolean) }];
+      const anchor = resolveAnchorValue(anchorPreset, customAnchor, location);
       const created = await api.createPlacement(blockId, {
         location,
         rules: { match: "all", conditions },
+        anchor,
         priority: 0,
         enabled: true,
       });
       setPlacements((p) => [...p, created]);
       setValues("");
       setCondType("all");
+      setAnchorPreset("auto");
+      setCustomAnchor("");
     } catch (e) {
       setError(e instanceof ClientApiError ? e.message : "No se pudo agregar la ubicación");
     } finally {
@@ -62,11 +119,30 @@ export function PlacementEditor({
     setPlacements((p) => p.filter((x) => x.id !== id));
   }
 
+  async function changeAnchor(placement: PlacementDTO, presetId: string, custom: string) {
+    setSavingAnchorId(placement.id);
+    setError(null);
+    try {
+      const anchor = resolveAnchorValue(presetId, custom, placement.location);
+      const updated = await api.updatePlacement(placement.id, { anchor });
+      setPlacements((list) => list.map((p) => (p.id === placement.id ? { ...p, anchor: updated.anchor ?? null } : p)));
+    } catch (e) {
+      setError(e instanceof ClientApiError ? e.message : "No se pudo actualizar la posición");
+    } finally {
+      setSavingAnchorId(null);
+    }
+  }
+
   if (loading) return <Loader2 className="size-4 animate-spin" />;
 
   return (
     <div className="space-y-5">
       {error && <p className="text-sm text-[var(--destructive)]">{error}</p>}
+
+      <div className="rounded-md border bg-[var(--muted)]/40 p-3 text-xs text-[var(--muted-foreground)]">
+        Elegí <strong className="font-medium text-[var(--foreground)]">dónde</strong> aparece el bloque en la página.
+        El drag-and-drop visual llegará más adelante; por ahora usamos puntos de anclaje predefinidos del theme.
+      </div>
 
       <div className="space-y-2">
         {placements.length === 0 && (
@@ -75,26 +151,20 @@ export function PlacementEditor({
           </p>
         )}
         {placements.map((p) => (
-          <div key={p.id} className="flex items-center justify-between rounded-md border p-3">
-            <div className="flex items-center gap-2">
-              <Badge variant="secondary">{LOCATION_LABEL[p.location]}</Badge>
-              <span className="text-xs text-[var(--muted-foreground)]">
-                {p.rules.conditions.length === 0
-                  ? "Todas las páginas"
-                  : p.rules.conditions.map((c) => `${COND_LABEL[c.type] ?? c.type}: ${c.values.join(", ")}`).join(" · ")}
-              </span>
-            </div>
-            <Button variant="ghost" size="icon" onClick={() => remove(p.id)}>
-              <Trash2 className="size-4" />
-            </Button>
-          </div>
+          <PlacementRow
+            key={p.id}
+            placement={p}
+            saving={savingAnchorId === p.id}
+            onRemove={() => remove(p.id)}
+            onAnchorChange={(presetId, custom) => changeAnchor(p, presetId, custom)}
+          />
         ))}
       </div>
 
       <div className="space-y-3 rounded-md border p-4">
         <Label>Agregar ubicación</Label>
         <div className="grid grid-cols-2 gap-3">
-          <Select value={location} onValueChange={(v) => setLocation(v as PlacementLocation)}>
+          <Select value={location} onValueChange={(v) => { setLocation(v as PlacementLocation); setAnchorPreset("auto"); setCustomAnchor(""); }}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
               {supportedPlacements.map((l) => (
@@ -115,9 +185,84 @@ export function PlacementEditor({
         {condType !== "all" && (
           <Input placeholder="IDs/valores separados por coma" value={values} onChange={(e) => setValues(e.target.value)} />
         )}
+        <div>
+          <Label className="mb-2 block text-xs text-[var(--muted-foreground)]">Posición en la página</Label>
+          <AnchorPicker
+            location={location}
+            presetId={anchorPreset}
+            customSelector={customAnchor}
+            onPresetChange={setAnchorPreset}
+            onCustomChange={setCustomAnchor}
+          />
+        </div>
         <Button size="sm" onClick={add} disabled={adding}>
           {adding ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />} Agregar
         </Button>
+      </div>
+    </div>
+  );
+}
+
+function PlacementRow({
+  placement,
+  saving,
+  onRemove,
+  onAnchorChange,
+}: {
+  placement: PlacementDTO;
+  saving: boolean;
+  onRemove: () => void;
+  onAnchorChange: (presetId: string, custom: string) => void;
+}) {
+  const initialPreset = anchorPresetId(placement.location, placement.anchor);
+  const [presetId, setPresetId] = useState(initialPreset);
+  const [custom, setCustom] = useState(initialPreset === "custom" ? (placement.anchor ?? "") : "");
+
+  useEffect(() => {
+    const next = anchorPresetId(placement.location, placement.anchor);
+    setPresetId(next);
+    setCustom(next === "custom" ? (placement.anchor ?? "") : "");
+  }, [placement.anchor, placement.location]);
+
+  function handlePresetChange(id: string) {
+    setPresetId(id);
+    if (id !== "custom") onAnchorChange(id, "");
+  }
+
+  function handleCustomBlur() {
+    if (presetId === "custom") onAnchorChange("custom", custom);
+  }
+
+  return (
+    <div className="space-y-3 rounded-md border p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="secondary">{LOCATION_LABEL[placement.location]}</Badge>
+          <Badge variant="outline">{anchorPresetLabel(placement.location, placement.anchor)}</Badge>
+          <span className="text-xs text-[var(--muted-foreground)]">
+            {placement.rules.conditions.length === 0
+              ? "Todas las páginas"
+              : placement.rules.conditions.map((c) => `${COND_LABEL[c.type] ?? c.type}: ${c.values.join(", ")}`).join(" · ")}
+          </span>
+        </div>
+        <Button variant="ghost" size="icon" onClick={onRemove}>
+          <Trash2 className="size-4" />
+        </Button>
+      </div>
+      <div className="relative">
+        {saving && <Loader2 className="absolute right-0 top-2 size-4 animate-spin text-[var(--muted-foreground)]" />}
+        <AnchorPicker
+          location={placement.location}
+          presetId={presetId}
+          customSelector={custom}
+          onPresetChange={handlePresetChange}
+          onCustomChange={(v) => { setCustom(v); }}
+        />
+        {presetId === "custom" && (
+          <Button variant="outline" size="sm" className="mt-2" onClick={handleCustomBlur}>
+            Aplicar selector
+          </Button>
+        )}
       </div>
     </div>
   );

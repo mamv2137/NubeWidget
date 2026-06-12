@@ -6,6 +6,7 @@
  * is exactly one source of truth, validated at every boundary.
  */
 export * from "./common";
+export * from "./anchors";
 export * from "./theme";
 export * from "./events";
 export * from "./blocks";

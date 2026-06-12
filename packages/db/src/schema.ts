@@ -156,6 +156,8 @@ export const placements = pgTable(
       .references(() => blockInstances.id, { onDelete: "cascade" }),
     location: placementLocation("location").notNull(),
     rules: jsonb("rules").$type<PlacementRules>().notNull(),
+    /** CSS selector override; null = automatic theme defaults. */
+    anchor: text("anchor"),
     priority: integer("priority").notNull().default(0),
     enabled: boolean("enabled").notNull().default(true),
   },

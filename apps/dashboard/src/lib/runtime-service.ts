@@ -75,14 +75,15 @@ export async function resolveRuntimeConfig(
     for (const inst of instances) {
       const matches = (placementsByInstance.get(inst.id) ?? []).filter((p) => matchRules(p.rules, ctx));
       if (matches.length === 0) continue;
-      const priority = Math.max(...matches.map((p) => p.priority));
+      const best = matches.reduce((a, b) => (b.priority > a.priority ? b : a));
       renderable.push({
         instance_id: inst.id,
         definition_key: inst.definitionKey,
         structural_variant: inst.structuralVariant,
         theme: inst.theme as ThemeTokens,
         config: inst.config as Record<string, unknown>,
-        priority,
+        priority: best.priority,
+        ...(best.anchor ? { anchor: best.anchor } : {}),
       });
     }
     return renderable;

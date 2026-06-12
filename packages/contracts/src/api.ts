@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PlacementAnchor } from "./anchors";
 import { BlockInstanceStatus, BlockKey, PlacementRules } from "./blocks";
 import { PlacementLocation } from "./common";
 import { ThemeTokens } from "./theme";
@@ -33,10 +34,18 @@ export type UpdateBlockInstanceInput = z.infer<typeof UpdateBlockInstanceInput>;
 export const UpsertPlacementInput = z.object({
   location: PlacementLocation,
   rules: PlacementRules,
+  anchor: PlacementAnchor,
   priority: z.number().int().default(0),
   enabled: z.boolean().default(true),
 });
 export type UpsertPlacementInput = z.infer<typeof UpsertPlacementInput>;
+
+export const UpdatePlacementInput = z.object({
+  anchor: PlacementAnchor,
+  priority: z.number().int().optional(),
+  enabled: z.boolean().optional(),
+});
+export type UpdatePlacementInput = z.infer<typeof UpdatePlacementInput>;
 
 export const CreateAutomationInput = z.object({
   recipe_key: RecipeKey,

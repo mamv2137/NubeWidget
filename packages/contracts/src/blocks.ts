@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PlacementAnchor } from "./anchors";
 import { PlacementLocation, Uuid } from "./common";
 import { StorefrontEventType } from "./events";
 import { ThemeTokens } from "./theme";
@@ -36,6 +37,8 @@ export const Placement = z.object({
   block_instance_id: Uuid,
   location: PlacementLocation,
   rules: PlacementRules,
+  /** CSS selector override; null = automatic theme defaults. */
+  anchor: PlacementAnchor,
   priority: z.number().int().default(0),
   enabled: z.boolean().default(true),
 });
