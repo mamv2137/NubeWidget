@@ -7,7 +7,7 @@ export const PlacementAnchor = z
   .trim()
   .min(1)
   .max(256)
-  .regex(/^[a-zA-Z0-9\s.#\[\]='":*_\-/,>+~()]+$/, "Selector CSS inválido")
+  .regex(/^[a-zA-Z0-9\s.#\[\]='":*_\-^$/,>+~()]+$/, "Selector CSS inválido")
   .nullable()
   .optional();
 export type PlacementAnchor = z.infer<typeof PlacementAnchor>;
@@ -18,6 +18,15 @@ export interface AnchorPreset {
   description: string;
   /** null = automatic fallback chain in the runtime. */
   selector: string | null;
+}
+
+/** Tiendanube themes suffix product id: data-store="product-info-123456". */
+export const TN_PRODUCT_INFO_ANCHOR = "[data-store^='product-info']";
+/** @deprecated Stored on older placements; runtime still resolves it. */
+export const LEGACY_PRODUCT_INFO_ANCHOR = "[data-store='product-info']";
+
+export function isProductInfoAnchor(anchor: string | null | undefined): boolean {
+  return anchor === TN_PRODUCT_INFO_ANCHOR || anchor === LEGACY_PRODUCT_INFO_ANCHOR;
 }
 
 /** Curated mount points merchants can pick in the editor (no raw CSS required). */
@@ -33,7 +42,7 @@ export const ANCHOR_PRESETS: Record<PlacementLocation, AnchorPreset[]> = {
       id: "product-info",
       label: "Debajo de la info del producto",
       description: "Justo después del bloque de título, precio y variantes.",
-      selector: "[data-store='product-info']",
+      selector: TN_PRODUCT_INFO_ANCHOR,
     },
     {
       id: "product-form",
@@ -102,12 +111,16 @@ export const ANCHOR_PRESETS: Record<PlacementLocation, AnchorPreset[]> = {
 
 export function anchorPresetLabel(location: PlacementLocation, anchor: string | null | undefined): string {
   if (!anchor) return "Automático";
+  if (location === "pdp" && isProductInfoAnchor(anchor)) {
+    return ANCHOR_PRESETS.pdp.find((p) => p.id === "product-info")!.label;
+  }
   const preset = ANCHOR_PRESETS[location].find((p) => p.selector === anchor);
   return preset?.label ?? anchor;
 }
 
 export function anchorPresetId(location: PlacementLocation, anchor: string | null | undefined): string {
   if (!anchor) return "auto";
+  if (location === "pdp" && isProductInfoAnchor(anchor)) return "product-info";
   const preset = ANCHOR_PRESETS[location].find((p) => p.selector === anchor);
   return preset?.id ?? "custom";
 }
