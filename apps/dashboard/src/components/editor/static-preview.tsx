@@ -179,6 +179,42 @@ export function StaticPreview({
         </div>
         );
       })()}
+
+      {definitionKey === "style-reel" && (
+        <div className="w-full max-w-lg space-y-3">
+          {Boolean(config.title) && <strong className="text-base">{config.title as string}</strong>}
+          {Boolean(config.hint) && (
+            <p style={{ color: c.muted ?? c.text, fontSize: 12 }}>{config.hint as string}</p>
+          )}
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {((config.slides as { title?: string; text?: string; imageUrl?: string }[]) ?? []).map((s, i) => (
+              <div
+                key={i}
+                className="min-w-[160px] shrink-0 rounded p-3"
+                style={{
+                  background: c.surface ?? c.bg,
+                  border: `1px solid ${c.border ?? "#ddd"}`,
+                  borderRadius: RADIUS[theme.radius],
+                }}
+              >
+                {s.imageUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={s.imageUrl} alt="" className="mb-2 aspect-[3/4] w-full rounded object-cover" />
+                )}
+                {s.title && <div className="text-sm font-semibold">{s.title}</div>}
+                {s.text && (
+                  <div style={{ color: c.muted ?? c.text, fontSize: 11, marginTop: 4 }}>{s.text}</div>
+                )}
+              </div>
+            ))}
+          </div>
+          {Boolean(config.reelsOnTap) && (
+            <p style={{ color: c.muted ?? c.text, fontSize: 11 }}>
+              En mobile: tap abre visor Reels con swipe vertical.
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

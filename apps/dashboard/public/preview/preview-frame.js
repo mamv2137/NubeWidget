@@ -9,6 +9,9 @@
     document.querySelectorAll("body > .nw-modal-overlay").forEach(function (n) {
       n.remove();
     });
+    document.querySelectorAll("body > .nw-reels-overlay").forEach(function (n) {
+      n.remove();
+    });
   }
 
   function setMode(mode) {

@@ -190,7 +190,7 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
 
         <div className="flex flex-1 flex-col overflow-auto bg-[var(--muted)] p-6">
           <div className="mx-auto w-full max-w-[1280px]">
-            {instance.definitionKey === "content-modal" ? (
+            {["content-modal", "style-reel"].includes(instance.definitionKey) ? (
               <RuntimePreview
                 instanceId={instance.id}
                 definitionKey={instance.definitionKey}
@@ -211,7 +211,7 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
             )}
           </div>
           <p className="mx-auto mt-4 max-w-lg text-center text-xs text-[var(--muted-foreground)]">
-            {instance.definitionKey === "content-modal"
+            {["content-modal", "style-reel"].includes(instance.definitionKey)
               ? "Vista previa interactiva con el runtime real · los eventos no se registran."
               : "Vista previa estática · los eventos no se registran."}
           </p>
