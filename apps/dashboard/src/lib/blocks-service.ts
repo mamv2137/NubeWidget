@@ -19,10 +19,26 @@ import { badRequest, notFound, unprocessable, zodToDetails } from "./api";
  * definition's schema on save/activation (registry-driven, not hardcoded per block).
  */
 
+/**
+ * Lists a store's block instances, each annotated with `hasPlacement` — whether it has at
+ * least one placement configured. A widget with no placement never renders on the storefront,
+ * so the dashboard flags it as incomplete.
+ */
 export function listInstances(storeId: string) {
-  return withStore(storeId, (tx) =>
-    tx.select().from(schema.blockInstances).where(eq(schema.blockInstances.storeId, storeId)),
-  );
+  return withStore(storeId, async (tx) => {
+    const instances = await tx
+      .select()
+      .from(schema.blockInstances)
+      .where(eq(schema.blockInstances.storeId, storeId));
+
+    const placementRows = await tx
+      .select({ instanceId: schema.placements.blockInstanceId })
+      .from(schema.placements)
+      .where(eq(schema.placements.storeId, storeId));
+    const withPlacement = new Set(placementRows.map((p) => p.instanceId));
+
+    return instances.map((i) => ({ ...i, hasPlacement: withPlacement.has(i.id) }));
+  });
 }
 
 export async function createInstance(storeId: string, input: CreateBlockInstanceInput) {

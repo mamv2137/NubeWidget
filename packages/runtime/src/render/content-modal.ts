@@ -63,7 +63,6 @@ function buildSections(cfg: Config): HTMLElement {
  */
 export const renderContentModal: RenderFn = (root: HTMLElement, block: RenderableBlock, emit: BlockEmit) => {
   const cfg = block.config as Config;
-  const shadow = root.getRootNode() as ShadowRoot;
 
   // The placement should show a bare button, not a bordered card — neutralize the root chrome.
   root.style.background = "transparent";
@@ -78,7 +77,8 @@ export const renderContentModal: RenderFn = (root: HTMLElement, block: Renderabl
   });
   root.append(trigger);
 
-  // Overlay lives at the shadow root (not inside nw-root) so it covers the full viewport.
+  // The overlay must stay INSIDE nw-root so it inherits the theme CSS vars (--nw-*), which
+  // are set as inline styles on nw-root. position:fixed still covers the full viewport.
   const closeBtn = el("button", { class: "nw-nudge-x", text: "×", attrs: { type: "button", "aria-label": "Cerrar" } });
   const header = el("div", { class: "nw-row nw-between" }, [
     el("strong", { class: "nw-title", text: cfg.modalTitle ?? cfg.triggerText ?? "" }),
@@ -90,7 +90,7 @@ export const renderContentModal: RenderFn = (root: HTMLElement, block: Renderabl
   dialog.append(block.structural_variant === "table" ? buildTable(cfg) : buildSections(cfg));
 
   const overlay = el("div", { class: "nw-modal-overlay" }, [dialog]);
-  shadow.appendChild(overlay);
+  root.appendChild(overlay);
 
   let onKey: ((e: KeyboardEvent) => void) | null = null;
 

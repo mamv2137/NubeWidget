@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2, Check, Monitor, Smartphone } from "lucide-react";
 import type { ThemeTokens } from "@nube/contracts";
 import type { CatalogEntry } from "@nube/blocks";
@@ -30,8 +30,12 @@ export interface EditorInstance {
   config: Record<string, unknown>;
 }
 
+const TABS = ["contenido", "estilo", "ubicacion"] as const;
+
 export function BlockEditor({ instance, catalog }: { instance: EditorInstance; catalog: CatalogEntry }) {
   const router = useRouter();
+  const tabParam = useSearchParams().get("tab");
+  const initialTab = TABS.includes(tabParam as (typeof TABS)[number]) ? tabParam! : "contenido";
   const [name, setName] = useState(instance.name);
   const [status, setStatus] = useState(instance.status);
   const [variant, setVariant] = useState(instance.structuralVariant);
@@ -128,7 +132,7 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
 
       <div className="grid flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[440px_1fr]">
         <div className="overflow-auto border-r p-5">
-          <Tabs defaultValue="contenido">
+          <Tabs defaultValue={initialTab}>
             <TabsList className="w-full">
               <TabsTrigger value="contenido" className="flex-1">Contenido</TabsTrigger>
               <TabsTrigger value="estilo" className="flex-1">Estilo</TabsTrigger>

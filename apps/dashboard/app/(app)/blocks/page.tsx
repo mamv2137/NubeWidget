@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, TriangleAlert } from "lucide-react";
 import { getDefinition } from "@nube/blocks";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,6 +52,15 @@ export default async function BlocksPage() {
                   <div>
                     <CardTitle className="text-base">{b.name}</CardTitle>
                     <p className="mt-1 text-xs text-[var(--muted-foreground)]">{def?.name ?? b.definitionKey}</p>
+                    {!b.hasPlacement && (
+                      <Link
+                        href={`/blocks/${b.id}?tab=ubicacion`}
+                        className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 hover:bg-amber-100"
+                        title="Este widget no tiene una ubicación configurada, así que no se muestra en la tienda."
+                      >
+                        <TriangleAlert className="size-3.5" /> Falta ubicación
+                      </Link>
+                    )}
                   </div>
                   <Badge variant={b.status === "active" ? "success" : "muted"}>
                     {b.status === "active" ? "Activo" : "Inactivo"}
