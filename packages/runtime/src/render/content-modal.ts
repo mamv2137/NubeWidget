@@ -1,5 +1,6 @@
 import type { RenderableBlock } from "@nube/contracts";
 import { MODAL_PORTAL_CSS } from "../css";
+import { themeVarsFromElement, varsToCssText } from "../theme";
 import { el, type BlockEmit, type RenderFn } from "./dom";
 
 const PORTAL_STYLE_ID = "nw-modal-portal-styles";
@@ -27,9 +28,24 @@ interface Config {
   triggerText?: string;
   modalTitle?: string;
   intro?: string;
+  overlayOpacity?: number;
   sections?: Section[];
   columns?: { label?: string }[];
   rows?: Row[];
+}
+
+const DEFAULT_OVERLAY_OPACITY = 50;
+
+function overlayScrim(opacity: number | undefined): string {
+  const pct = Math.min(100, Math.max(0, opacity ?? DEFAULT_OVERLAY_OPACITY));
+  return `rgba(0,0,0,${pct / 100})`;
+}
+
+function applyPortalTheme(overlay: HTMLElement, root: HTMLElement, opacity: number | undefined): void {
+  overlay.style.cssText = varsToCssText({
+    ...themeVarsFromElement(root),
+    "--nw-overlay-scrim": overlayScrim(opacity),
+  });
 }
 
 const CELL_KEYS = ["c1", "c2", "c3", "c4", "c5"] as const;
@@ -105,7 +121,7 @@ export const renderContentModal: RenderFn = (root: HTMLElement, block: Renderabl
 
   function open() {
     ensurePortalStyles();
-    overlay.style.cssText = root.style.cssText;
+    applyPortalTheme(overlay, root, cfg.overlayOpacity);
     document.body.appendChild(overlay);
     overlay.classList.add("nw-open");
     emit("block_clicked", { action: "open_modal" });

@@ -30,6 +30,8 @@ const configSchema = z
     modalTitle: z.string().max(80).optional(),
     /** intro paragraph shown above the content in both variants. */
     intro: z.string().max(300).optional(),
+    /** backdrop scrim strength (0 = transparent, 100 = solid black). */
+    overlayOpacity: z.number().int().min(0).max(100).optional(),
     /** "rich" variant content. */
     sections: z.array(sectionSchema).max(12).optional(),
     /** "table" variant: column headers (drive how many cells render per row). */
@@ -52,6 +54,15 @@ export const contentModal: BlockDefinition<ContentModalConfig> = {
     { kind: "text", key: "triggerText", label: "Texto del botón", placeholder: "Ver guía de talles", maxLength: 40, required: true },
     { kind: "text", key: "modalTitle", label: "Título del modal", placeholder: "Guía de talles", maxLength: 80 },
     { kind: "textarea", key: "intro", label: "Texto introductorio", placeholder: "Medí sobre una prenda que ya tengas.", maxLength: 300 },
+    {
+      kind: "range",
+      key: "overlayOpacity",
+      label: "Oscuridad del fondo",
+      min: 0,
+      max: 100,
+      step: 5,
+      help: "Qué tan oscuro se ve el fondo detrás del modal al abrirlo.",
+    },
     {
       kind: "repeater",
       key: "sections",
@@ -106,6 +117,7 @@ export const contentModal: BlockDefinition<ContentModalConfig> = {
         triggerText: "Ver guía de talles",
         modalTitle: "Guía de talles",
         intro: "Medí sobre una prenda que ya tengas y compará con la tabla.",
+        overlayOpacity: 50,
         columns: [{ label: "Talle" }, { label: "Pecho (cm)" }, { label: "Largo (cm)" }],
         rows: [
           { c1: "S", c2: "92-96", c3: "68" },
@@ -124,6 +136,7 @@ export const contentModal: BlockDefinition<ContentModalConfig> = {
       config: {
         triggerText: "Más información",
         modalTitle: "Sobre este producto",
+        overlayOpacity: 60,
         sections: [
           { heading: "Materiales", body: "Algodón 100% premium, prelavado." },
           { heading: "Cuidados", body: "Lavar a máquina con agua fría. No usar secadora." },

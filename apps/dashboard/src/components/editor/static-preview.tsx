@@ -115,12 +115,18 @@ export function StaticPreview({
         </div>
       )}
 
-      {definitionKey === "content-modal" && (
+      {definitionKey === "content-modal" && (() => {
+        const overlayOpacity = typeof config.overlayOpacity === "number" ? config.overlayOpacity : 50;
+        return (
         <div className="space-y-3">
           <span style={cta}>{(config.triggerText as string) || "Ver más"}</span>
           <div
+            className="relative overflow-hidden rounded"
+            style={{ background: `rgba(0,0,0,${overlayOpacity / 100})`, padding: 16 }}
+          >
+          <div
             className="space-y-2 rounded p-3"
-            style={{ background: c.surface ?? "#fff", border: `1px solid ${c.border ?? "#ddd"}` }}
+            style={{ background: c.bg, color: c.text, border: `1px solid ${c.border ?? "#ddd"}` }}
           >
             <div className="flex items-center justify-between">
               <strong>{(config.modalTitle as string) || (config.triggerText as string) || "Modal"}</strong>
@@ -169,8 +175,10 @@ export function StaticPreview({
               </div>
             )}
           </div>
+          </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

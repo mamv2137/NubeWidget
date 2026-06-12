@@ -27,6 +27,7 @@ export type ContentField =
   | { kind: "switch"; key: string; label: string; help?: string; variants?: string[] }
   | { kind: "product-picker"; key: string; label: string; min?: number; max?: number; variants?: string[] }
   | { kind: "select"; key: string; label: string; options: { value: string; label: string }[]; variants?: string[] }
+  | { kind: "range"; key: string; label: string; min?: number; max?: number; step?: number; help?: string; variants?: string[] }
   | {
       kind: "repeater";
       key: string;

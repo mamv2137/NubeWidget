@@ -43,6 +43,16 @@ export function varsToCssText(vars: Record<string, string>): string {
     .join(";");
 }
 
+/** Copies only --nw-* custom properties from an element's inline style (safe for portaled overlays). */
+export function themeVarsFromElement(el: HTMLElement): Record<string, string> {
+  const vars: Record<string, string> = {};
+  for (let i = 0; i < el.style.length; i++) {
+    const prop = el.style.item(i);
+    if (prop.startsWith("--nw-")) vars[prop] = el.style.getPropertyValue(prop);
+  }
+  return vars;
+}
+
 /** Entrance animation keyframes keyed by the bounded `animation` token. */
 export function animationCss(animation: string): string {
   const base = "@keyframes nw-fade{from{opacity:0}to{opacity:1}}@keyframes nw-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@keyframes nw-scale{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}";

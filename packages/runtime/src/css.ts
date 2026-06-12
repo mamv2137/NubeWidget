@@ -32,7 +32,7 @@ export const BASE_CSS = `
 /** Injected into document.head when a content modal opens (overlay is portaled to body). */
 export const MODAL_PORTAL_CSS = `
 .nw-modal-overlay,.nw-modal-overlay *{box-sizing:border-box}
-.nw-modal-overlay{position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.5);padding:16px;font-size:14px;line-height:1.5}
+.nw-modal-overlay{position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;background:var(--nw-overlay-scrim,rgba(0,0,0,.5));padding:16px;font-size:14px;line-height:1.5}
 .nw-modal-overlay.nw-open{display:flex}
 .nw-modal{background:var(--nw-bg);color:var(--nw-text);border:1px solid var(--nw-border);border-radius:var(--nw-radius);box-shadow:0 20px 60px rgba(0,0,0,.3);padding:var(--nw-space);max-width:560px;width:100%;max-height:85vh;overflow:auto;display:flex;flex-direction:column;gap:12px;font-family:var(--nw-font)}
 .nw-title{font-weight:var(--nw-weight-h);font-size:15px;margin:0}

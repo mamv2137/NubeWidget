@@ -104,6 +104,29 @@ function FieldRenderer({
           </Select>
         </Field>
       );
+    case "range": {
+      const min = field.min ?? 0;
+      const max = field.max ?? 100;
+      const step = field.step ?? 1;
+      const num = typeof value === "number" ? value : min;
+      return (
+        <Field label={field.label}>
+          <div className="flex items-center gap-3">
+            <input
+              type="range"
+              min={min}
+              max={max}
+              step={step}
+              value={num}
+              onChange={(e) => onChange(Number(e.target.value))}
+              className="flex-1 accent-[var(--primary)]"
+            />
+            <span className="w-10 text-right text-sm tabular-nums">{num}%</span>
+          </div>
+          {field.help && <p className="text-xs text-[var(--muted-foreground)]">{field.help}</p>}
+        </Field>
+      );
+    }
     case "product-picker":
       return <ProductPicker field={field} value={(value as ProductItem[]) ?? []} onChange={onChange} />;
     case "repeater":
