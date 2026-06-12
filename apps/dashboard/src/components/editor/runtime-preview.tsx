@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, Maximize2, Minimize2 } from "lucide-react";
 import type { RenderableBlock, ThemeTokens } from "@nube/contracts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -69,6 +69,16 @@ export function RuntimePreview(props: RuntimePreviewProps) {
   const [modalPreviewOpen, setModalPreviewOpen] = useState(false);
   const [contextBlocks, setContextBlocks] = useState<ContextBlock[]>([]);
   const [enabledIds, setEnabledIds] = useState<Set<string>>(new Set());
+  const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setFullscreen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fullscreen]);
 
   useEffect(() => {
     api
@@ -159,9 +169,16 @@ export function RuntimePreview(props: RuntimePreviewProps) {
   }, [messagePayload, postUpdate]);
 
   const siblingToggles = contextBlocks.filter((b) => b.id !== props.instanceId);
+  const iframeWidth = fullscreen ? "100%" : viewport;
+  const iframeHeight = fullscreen ? "calc(100vh - 140px)" : 640;
 
   return (
-    <div className="flex w-full flex-col gap-3">
+    <div
+      className={cn(
+        "flex w-full flex-col gap-3",
+        fullscreen && "fixed inset-0 z-50 overflow-auto bg-[var(--background)] p-4 shadow-2xl",
+      )}
+    >
       <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-white p-2">
         <div className="flex rounded-md border p-0.5">
           <Button
@@ -205,6 +222,17 @@ export function RuntimePreview(props: RuntimePreviewProps) {
             Modal abierto
           </Label>
         </div>
+
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="ml-auto h-7 gap-1.5 text-xs"
+          onClick={() => setFullscreen((f) => !f)}
+        >
+          {fullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+          {fullscreen ? "Salir" : "Pantalla completa"}
+        </Button>
       </div>
 
       {canvasMode === "context" && siblingToggles.length > 0 && (
@@ -239,7 +267,10 @@ export function RuntimePreview(props: RuntimePreviewProps) {
         </div>
       )}
 
-      <div className="relative mx-auto w-full overflow-x-auto" style={{ maxWidth: viewport }}>
+      <div
+        className={cn("relative mx-auto w-full overflow-x-auto", fullscreen && "max-w-none flex-1")}
+        style={{ maxWidth: fullscreen ? undefined : viewport }}
+      >
         {loading && (
           <div className="absolute inset-0 z-10 flex items-center justify-center rounded-lg bg-white/80">
             <Loader2 className="size-6 animate-spin text-[var(--muted-foreground)]" />
@@ -250,7 +281,12 @@ export function RuntimePreview(props: RuntimePreviewProps) {
           src="/preview/frame.html"
           title="Vista previa interactiva"
           className="w-full rounded-lg border bg-white shadow-sm"
-          style={{ width: viewport, maxWidth: "100%", height: 640, minHeight: 480 }}
+          style={{
+            width: iframeWidth,
+            maxWidth: "100%",
+            height: iframeHeight,
+            minHeight: fullscreen ? 480 : 480,
+          }}
         />
       </div>
     </div>

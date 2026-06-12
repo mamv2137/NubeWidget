@@ -15,8 +15,8 @@
       }
       /* Isolated canvas (Storybook-like) */
       #nw-isolated-canvas {
+        display: none;
         min-height: 100vh;
-        display: flex;
         align-items: center;
         justify-content: center;
         padding: 32px 16px;
@@ -29,8 +29,13 @@
         background-size: 20px 20px;
         background-position: 0 0, 0 10px, 10px -10px, -10px 0;
       }
+      body.nw-mode-isolated #nw-isolated-canvas { display: flex; }
+      body.nw-mode-isolated #nw-pdp-canvas { display: none !important; }
+      body.nw-mode-context #nw-isolated-canvas { display: none !important; }
+      body.nw-mode-context #nw-pdp-canvas { display: block; }
       #nw-isolated-anchor { min-height: 1px; }
       /* PDP context */
+      #nw-pdp-canvas { display: none; }
       .wrap { max-width: 100%; margin: 0 auto; padding: 24px 16px 48px; }
       .gallery {
         aspect-ratio: 4/3;
@@ -62,7 +67,7 @@
       <div id="nw-isolated-anchor"></div>
     </div>
 
-    <main id="nw-pdp-canvas" class="wrap" hidden>
+    <main id="nw-pdp-canvas" class="wrap">
       <div class="gallery" aria-hidden="true"></div>
       <div id="nw-pdp-product-info" data-store="product-info">
         <h1>Producto de demostración</h1>

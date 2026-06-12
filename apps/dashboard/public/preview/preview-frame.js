@@ -13,10 +13,8 @@
 
   function setMode(mode) {
     state.mode = mode === "context" ? "context" : "isolated";
-    var isolated = document.getElementById("nw-isolated-canvas");
-    var pdp = document.getElementById("nw-pdp-canvas");
-    if (isolated) isolated.hidden = state.mode !== "isolated";
-    if (pdp) pdp.hidden = state.mode !== "context";
+    document.body.classList.remove("nw-mode-isolated", "nw-mode-context");
+    document.body.classList.add(state.mode === "context" ? "nw-mode-context" : "nw-mode-isolated");
   }
 
   function openPrimaryModal() {

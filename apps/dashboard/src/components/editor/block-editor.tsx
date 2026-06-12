@@ -18,6 +18,7 @@ import { StyleControls } from "./style-controls";
 import { PlacementEditor } from "./placement-editor";
 import { StaticPreview } from "./static-preview";
 import { RuntimePreview } from "./runtime-preview";
+import { withDefaultTableConfig } from "./content-modal-defaults";
 import { BlockMetrics } from "./block-metrics";
 import { DeleteBlockButton } from "@/components/delete-block-button";
 
@@ -56,6 +57,13 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
     [instance],
   );
   const dirty = snapshot !== initial;
+
+  function handleVariantChange(next: string) {
+    setVariant(next);
+    if (instance.definitionKey === "content-modal") {
+      setConfig((prev) => withDefaultTableConfig(prev, next));
+    }
+  }
 
   async function save() {
     setSaving(true);
@@ -148,7 +156,7 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
                 variants={catalog.structuralVariants}
                 contentFields={catalog.contentFields}
                 onThemeChange={setTheme}
-                onVariantChange={setVariant}
+                onVariantChange={handleVariantChange}
               />
             </TabsContent>
             <TabsContent value="ubicacion">
