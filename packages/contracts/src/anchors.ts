@@ -1,5 +1,15 @@
 import { z } from "zod";
 import type { PlacementLocation } from "./common";
+import {
+  DEFAULT_CART_SLOT_ID,
+  DEFAULT_PDP_SLOT_ID,
+  NUBE_CART_SLOTS,
+  NUBE_PDP_SLOTS,
+  nubeSlotSelector,
+  parseNubeSlotId,
+  slotPresetId,
+  type NubeSlotDefinition,
+} from "./nube-slots";
 
 /** Optional CSS selector; null/undefined = runtime picks the best default for the theme. */
 export const PlacementAnchor = z
@@ -18,6 +28,9 @@ export interface AnchorPreset {
   description: string;
   /** null = automatic fallback chain in the runtime. */
   selector: string | null;
+  /** sdk = Nube SDK slot (mount inside); legacy = data-store / CSS hooks (insert after). */
+  kind?: "sdk" | "legacy";
+  recommended?: boolean;
 }
 
 /** Tiendanube themes suffix product id: data-store="product-info-123456". */
@@ -29,98 +42,169 @@ export function isProductInfoAnchor(anchor: string | null | undefined): boolean 
   return anchor === TN_PRODUCT_INFO_ANCHOR || anchor === LEGACY_PRODUCT_INFO_ANCHOR;
 }
 
+function slotToPreset(slot: NubeSlotDefinition, recommended = false): AnchorPreset {
+  return {
+    id: slotPresetId(slot.id),
+    label: slot.label,
+    description: slot.description,
+    selector: nubeSlotSelector(slot.id),
+    kind: "sdk",
+    recommended,
+  };
+}
+
+const SDK_PDP_PRESETS: AnchorPreset[] = NUBE_PDP_SLOTS.map((s) =>
+  slotToPreset(s, s.id === DEFAULT_PDP_SLOT_ID),
+);
+
+const SDK_CART_PRESETS: AnchorPreset[] = NUBE_CART_SLOTS.map((s) =>
+  slotToPreset(s, s.id === DEFAULT_CART_SLOT_ID),
+);
+
+const LEGACY_PDP_PRESETS: AnchorPreset[] = [
+  {
+    id: "product-info",
+    label: "Debajo de product-info (legacy)",
+    description:
+      "⚠️ Puede romper el layout en themes con columnas (.row): el widget queda como una columna más. Preferí un slot SDK.",
+    selector: TN_PRODUCT_INFO_ANCHOR,
+    kind: "legacy",
+  },
+  {
+    id: "product-form",
+    label: "Debajo del formulario de compra (legacy)",
+    description: "Después de .js-product-form.",
+    selector: ".js-product-form",
+    kind: "legacy",
+  },
+  {
+    id: "buy-form",
+    label: "Debajo del botón comprar (legacy)",
+    description: "Después del formulario con acción /comprar.",
+    selector: "form[action*='/comprar']",
+    kind: "legacy",
+  },
+  {
+    id: "cart-form",
+    label: "Formulario cart en PDP (legacy)",
+    description: "Después de form[action*='cart'] en la PDP.",
+    selector: "form[action*='cart']",
+    kind: "legacy",
+  },
+  {
+    id: "product-component",
+    label: "Dentro de [data-component='product'] (legacy)",
+    description: "Al final del contenedor principal del producto.",
+    selector: "[data-component='product']",
+    kind: "legacy",
+  },
+  {
+    id: "main",
+    label: "Al final de <main> (legacy)",
+    description: "Último recurso cuando no hay slots SDK.",
+    selector: "main",
+    kind: "legacy",
+  },
+];
+
+const LEGACY_CART_PRESETS: AnchorPreset[] = [
+  {
+    id: "cart",
+    label: "En el carrito (legacy)",
+    description: "Dentro del contenedor [data-store='cart'].",
+    selector: "[data-store='cart']",
+    kind: "legacy",
+  },
+  {
+    id: "js-cart",
+    label: "Contenedor .js-cart (legacy)",
+    description: "Después del wrapper clásico de carrito.",
+    selector: ".js-cart",
+    kind: "legacy",
+  },
+  {
+    id: "cart-form",
+    label: "Formulario del carrito (legacy)",
+    description: "Después del formulario con acción cart.",
+    selector: "form[action*='cart']",
+    kind: "legacy",
+  },
+  {
+    id: "main",
+    label: "Al final de <main> (legacy)",
+    description: "Último recurso.",
+    selector: "main",
+    kind: "legacy",
+  },
+];
+
 /** Curated mount points merchants can pick in the editor (no raw CSS required). */
 export const ANCHOR_PRESETS: Record<PlacementLocation, AnchorPreset[]> = {
   pdp: [
     {
       id: "auto",
       label: "Automático",
-      description: "El runtime elige el mejor punto según el theme de la tienda.",
+      description: "El runtime prueba slots SDK oficiales primero (recomendado: después de la descripción).",
       selector: null,
     },
-    {
-      id: "product-info",
-      label: "Debajo de la info del producto",
-      description: "Justo después del bloque de título, precio y variantes.",
-      selector: TN_PRODUCT_INFO_ANCHOR,
-    },
-    {
-      id: "product-form",
-      label: "Debajo del formulario de compra",
-      description: "Después del selector de cantidad y botón agregar al carrito.",
-      selector: ".js-product-form",
-    },
-    {
-      id: "buy-form",
-      label: "Debajo del botón comprar",
-      description: "Después del formulario con acción /comprar.",
-      selector: "form[action*='/comprar']",
-    },
-    {
-      id: "cart-form",
-      label: "Debajo del formulario del carrito",
-      description: "Útil si el theme mezcla PDP y formulario de carrito.",
-      selector: "form[action*='cart']",
-    },
-    {
-      id: "product-component",
-      label: "Dentro del componente de producto",
-      description: "Al final del contenedor principal del producto.",
-      selector: "[data-component='product']",
-    },
-    {
-      id: "main",
-      label: "Al final del contenido principal",
-      description: "Último recurso: se agrega al final de <main>.",
-      selector: "main",
-    },
+    ...SDK_PDP_PRESETS,
+    ...LEGACY_PDP_PRESETS,
   ],
   cart: [
     {
       id: "auto",
       label: "Automático",
-      description: "El runtime elige el mejor punto según el theme de la tienda.",
+      description: "El runtime prueba slots SDK del carrito primero.",
       selector: null,
     },
-    {
-      id: "cart",
-      label: "En el carrito",
-      description: "Dentro del contenedor principal del carrito.",
-      selector: "[data-store='cart']",
-    },
-    {
-      id: "js-cart",
-      label: "Contenedor .js-cart",
-      description: "Después del wrapper clásico de carrito en themes Tiendanube.",
-      selector: ".js-cart",
-    },
-    {
-      id: "cart-form",
-      label: "Formulario del carrito",
-      description: "Después del formulario con acción cart.",
-      selector: "form[action*='cart']",
-    },
-    {
-      id: "main",
-      label: "Al final del contenido principal",
-      description: "Último recurso: se agrega al final de <main>.",
-      selector: "main",
-    },
+    ...SDK_CART_PRESETS,
+    ...LEGACY_CART_PRESETS,
   ],
 };
 
+/** Ordered fallback chain when placement anchor is null (auto). */
+export const AUTO_ANCHOR_CHAINS: Record<PlacementLocation, string[]> = {
+  pdp: [
+    ...NUBE_PDP_SLOTS.map((s) => nubeSlotSelector(s.id)),
+    TN_PRODUCT_INFO_ANCHOR,
+    LEGACY_PRODUCT_INFO_ANCHOR,
+    ".js-product-form",
+    "form[action*='/comprar']",
+    "form[action*='cart']",
+    "[data-component='product']",
+    "main",
+  ],
+  cart: [
+    ...NUBE_CART_SLOTS.map((s) => nubeSlotSelector(s.id)),
+    "[data-store='cart']",
+    "[data-store^='cart-']",
+    ".js-cart",
+    "form[action*='cart']",
+    "main",
+  ],
+};
+
+function findPresetByAnchor(location: PlacementLocation, anchor: string): AnchorPreset | undefined {
+  const slotId = parseNubeSlotId(anchor);
+  if (slotId) {
+    return ANCHOR_PRESETS[location].find((p) => p.id === slotPresetId(slotId));
+  }
+  if (location === "pdp" && isProductInfoAnchor(anchor)) {
+    return ANCHOR_PRESETS.pdp.find((p) => p.id === "product-info");
+  }
+  return ANCHOR_PRESETS[location].find((p) => p.selector === anchor);
+}
+
 export function anchorPresetLabel(location: PlacementLocation, anchor: string | null | undefined): string {
   if (!anchor) return "Automático";
-  if (location === "pdp" && isProductInfoAnchor(anchor)) {
-    return ANCHOR_PRESETS.pdp.find((p) => p.id === "product-info")!.label;
-  }
-  const preset = ANCHOR_PRESETS[location].find((p) => p.selector === anchor);
-  return preset?.label ?? anchor;
+  return findPresetByAnchor(location, anchor)?.label ?? anchor;
 }
 
 export function anchorPresetId(location: PlacementLocation, anchor: string | null | undefined): string {
   if (!anchor) return "auto";
-  if (location === "pdp" && isProductInfoAnchor(anchor)) return "product-info";
-  const preset = ANCHOR_PRESETS[location].find((p) => p.selector === anchor);
-  return preset?.id ?? "custom";
+  return findPresetByAnchor(location, anchor)?.id ?? "custom";
+}
+
+export function recommendedAnchorPresetId(location: PlacementLocation): string {
+  return location === "pdp" ? slotPresetId(DEFAULT_PDP_SLOT_ID) : slotPresetId(DEFAULT_CART_SLOT_ID);
 }

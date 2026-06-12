@@ -47,7 +47,9 @@ function detectLocation(params: URLSearchParams): PlacementLocation | null {
   const productMeta = document.querySelector("meta[property='og:type']");
   const isProduct =
     productMeta?.getAttribute("content") === "product" ||
-    document.querySelector("[data-store^='product-info'], [data-store='product-info'], .js-product-form, [data-component='product']");
+    document.querySelector(
+      "[data-nubesdk-slot='after_product_description'], [data-nubesdk-slot], [data-store^='product-info'], [data-store='product-info'], .js-product-form, [data-component='product']",
+    );
   if (isProduct) return "pdp";
   return null;
 }

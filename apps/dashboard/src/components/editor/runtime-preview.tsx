@@ -45,7 +45,7 @@ const VIEWPORTS: { w: PreviewViewport; label: string }[] = [
 ];
 
 const ISOLATED_ANCHOR = "#nw-isolated-anchor";
-const PDP_ANCHOR_PRESETS = ANCHOR_PRESETS.pdp.filter((p) => p.id !== "auto" && p.selector);
+const PDP_ANCHOR_PRESETS = ANCHOR_PRESETS.pdp.filter((p) => p.kind === "sdk" && p.selector);
 const DRAG_BLOCK = "application/x-nw-block-id";
 
 function toRenderable(

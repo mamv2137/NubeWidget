@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Trash2, Plus, Loader2 } from "lucide-react";
-import { ANCHOR_PRESETS, anchorPresetId, anchorPresetLabel, type PlacementLocation } from "@nube/contracts";
+import { ANCHOR_PRESETS, anchorPresetId, anchorPresetLabel, recommendedAnchorPresetId, type PlacementLocation } from "@nube/contracts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -36,16 +36,41 @@ function AnchorPicker({
   onCustomChange: (value: string) => void;
 }) {
   const presets = ANCHOR_PRESETS[location];
+  const sdkPresets = presets.filter((p) => p.kind === "sdk");
+  const legacyPresets = presets.filter((p) => p.kind === "legacy");
+  const otherPresets = presets.filter((p) => !p.kind && p.id === "auto");
   const active = presetId === "custom" ? null : presets.find((p) => p.id === presetId);
 
   return (
     <div className="space-y-2">
       <Select value={presetId} onValueChange={onPresetChange}>
         <SelectTrigger><SelectValue placeholder="Posición en la página" /></SelectTrigger>
-        <SelectContent>
-          {presets.map((p) => (
+        <SelectContent className="max-h-80">
+          {otherPresets.map((p) => (
             <SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>
           ))}
+          {sdkPresets.length > 0 && (
+            <>
+              <div className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+                Nube SDK (recomendado)
+              </div>
+              {sdkPresets.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.recommended ? `★ ${p.label}` : p.label}
+                </SelectItem>
+              ))}
+            </>
+          )}
+          {legacyPresets.length > 0 && (
+            <>
+              <div className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
+                Legacy (data-store / CSS)
+              </div>
+              {legacyPresets.map((p) => (
+                <SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>
+              ))}
+            </>
+          )}
           <SelectItem value="custom">Selector personalizado…</SelectItem>
         </SelectContent>
       </Select>
@@ -82,7 +107,7 @@ export function PlacementEditor({
   const [location, setLocation] = useState<PlacementLocation>(supportedPlacements[0] ?? "pdp");
   const [condType, setCondType] = useState<"all" | "product" | "category" | "tag">("all");
   const [values, setValues] = useState("");
-  const [anchorPreset, setAnchorPreset] = useState("auto");
+  const [anchorPreset, setAnchorPreset] = useState(() => recommendedAnchorPresetId(supportedPlacements[0] ?? "pdp"));
   const [customAnchor, setCustomAnchor] = useState("");
   const [adding, setAdding] = useState(false);
   const [savingAnchorId, setSavingAnchorId] = useState<string | null>(null);
@@ -129,7 +154,7 @@ export function PlacementEditor({
       setPlacements((p) => [...p, created]);
       setValues("");
       setCondType("all");
-      setAnchorPreset("auto");
+      setAnchorPreset(recommendedAnchorPresetId(location));
       setCustomAnchor("");
     } catch (e) {
       setError(e instanceof ClientApiError ? e.message : "No se pudo agregar la ubicación");
@@ -164,7 +189,9 @@ export function PlacementEditor({
       {error && <p className="text-sm text-[var(--destructive)]">{error}</p>}
 
       <div className="rounded-md border bg-[var(--muted)]/40 p-3 text-xs text-[var(--muted-foreground)]">
-        Elegí <strong className="font-medium text-[var(--foreground)]">dónde</strong> aparece el bloque en la página.
+        Elegí <strong className="font-medium text-[var(--foreground)]">dónde</strong> aparece el bloque.
+        Los <strong className="font-medium text-[var(--foreground)]">slots Nube SDK</strong> son los puntos oficiales del theme
+        (recomendado: ★ Después de la descripción). Los hooks legacy como product-info pueden romper columnas en el layout.
         También podés arrastrar el bloque a una zona en la vista previa (modo Contexto PDP).
       </div>
 
@@ -188,7 +215,7 @@ export function PlacementEditor({
       <div className="space-y-3 rounded-md border p-4">
         <Label>Agregar ubicación</Label>
         <div className="grid grid-cols-2 gap-3">
-          <Select value={location} onValueChange={(v) => { setLocation(v as PlacementLocation); setAnchorPreset("auto"); setCustomAnchor(""); }}>
+          <Select value={location} onValueChange={(v) => { const loc = v as PlacementLocation; setLocation(loc); setAnchorPreset(recommendedAnchorPresetId(loc)); setCustomAnchor(""); }}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
               {supportedPlacements.map((l) => (

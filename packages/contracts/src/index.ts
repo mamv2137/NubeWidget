@@ -7,6 +7,7 @@
  */
 export * from "./common";
 export * from "./anchors";
+export * from "./nube-slots";
 export * from "./theme";
 export * from "./events";
 export * from "./blocks";

@@ -1,29 +1,19 @@
 import {
+  AUTO_ANCHOR_CHAINS,
   LEGACY_PRODUCT_INFO_ANCHOR,
   TN_PRODUCT_INFO_ANCHOR,
+  isNubeSlotSelector,
   type PlacementLocation,
   type RenderableBlock,
 } from "@nube/contracts";
 
 /**
- * Resolves where to insert a block. Tries the placement's explicit selector first, then a
- * list of common Tiendanube theme anchors per location. Returns null if nothing matches so
- * the caller can skip gracefully (never throw / never break the page).
+ * Resolves where to insert a block. Tries the placement's explicit selector first, then the
+ * auto chain (Nube SDK slots first, legacy data-store hooks last). Returns null if nothing
+ * matches so the caller can skip gracefully (never throw / never break the page).
  */
-const DEFAULTS: Record<PlacementLocation, string[]> = {
-  pdp: [
-    TN_PRODUCT_INFO_ANCHOR,
-    LEGACY_PRODUCT_INFO_ANCHOR,
-    ".js-product-form",
-    "form[action*='/comprar']",
-    "form[action*='cart']",
-    "[data-component='product']",
-    "main",
-  ],
-  cart: ["[data-store='cart']", "[data-store^='cart-']", ".js-cart", "form[action*='cart']", "main"],
-};
 
-/** Exact selector → fallbacks tried in order (newest TN themes first). */
+/** Exact selector → fallbacks tried in order. */
 const SELECTOR_ALIASES: Record<string, readonly string[]> = {
   [TN_PRODUCT_INFO_ANCHOR]: [TN_PRODUCT_INFO_ANCHOR, LEGACY_PRODUCT_INFO_ANCHOR],
   [LEGACY_PRODUCT_INFO_ANCHOR]: [TN_PRODUCT_INFO_ANCHOR, LEGACY_PRODUCT_INFO_ANCHOR],
@@ -35,16 +25,17 @@ export interface AnchorTarget {
   mode: "after" | "append";
 }
 
-/** Selectors where blocks mount inside the element (end), not after it. */
-const APPEND_SELECTORS = new Set([
+/** Legacy hooks where blocks mount inside the element (end), not after it. */
+const LEGACY_APPEND_SELECTORS = new Set([
   "main",
   "[data-component='product']",
   "[data-store='cart']",
   "[data-store^='cart-']",
 ]);
 
-function insertMode(selector: string): "after" | "append" {
-  return APPEND_SELECTORS.has(selector) ? "append" : "after";
+function insertMode(resolvedSelector: string): "after" | "append" {
+  if (isNubeSlotSelector(resolvedSelector)) return "append";
+  return LEGACY_APPEND_SELECTORS.has(resolvedSelector) ? "append" : "after";
 }
 
 function querySelectorChain(selector: string): { el: Element; resolvedSelector: string } | null {
@@ -65,7 +56,7 @@ export function resolveAnchor(block: RenderableBlock, location: PlacementLocatio
     }
     return { el: match.el, mode: insertMode(match.resolvedSelector) };
   }
-  for (const sel of DEFAULTS[location]) {
+  for (const sel of AUTO_ANCHOR_CHAINS[location]) {
     const match = querySelectorChain(sel);
     if (match) return { el: match.el, mode: insertMode(match.resolvedSelector) };
   }
@@ -73,6 +64,12 @@ export function resolveAnchor(block: RenderableBlock, location: PlacementLocatio
 }
 
 export function insertAt(target: AnchorTarget, node: Element): void {
-  if (target.mode === "append") target.el.appendChild(node);
-  else target.el.insertAdjacentElement("afterend", node);
+  if (target.mode === "append") {
+    if (target.el.classList.contains("js-nubesdk-slot") || target.el.hasAttribute("data-nubesdk-slot")) {
+      node.classList.add("nw-in-nube-slot");
+    }
+    target.el.appendChild(node);
+  } else {
+    target.el.insertAdjacentElement("afterend", node);
+  }
 }

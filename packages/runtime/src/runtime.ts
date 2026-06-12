@@ -15,13 +15,13 @@ interface BootPayload {
   preview?: boolean;
 }
 
-const noopEmitter = { emit: () => {}, flush: () => {} };
+const noopEmitter = { emit: () => { }, flush: () => { } };
 
 function ensureHostStyles(): void {
   if (document.getElementById("nube-host-styles")) return;
   const style = document.createElement("style");
   style.id = "nube-host-styles";
-  style.textContent = `${ELEMENT_NAME}{display:block;margin-block:var(--nw-host-margin,12px);margin-inline:0}`;
+  style.textContent = `${ELEMENT_NAME}{display:block;margin-block:var(--nw-host-margin,12px);margin-inline:0}${ELEMENT_NAME}.nw-in-nube-slot{width:100%;max-width:100%;margin-inline:0}`;
   document.head.appendChild(style);
 }
 
@@ -34,11 +34,11 @@ export function mount(boot: BootPayload): void {
   const emitter = preview
     ? noopEmitter
     : createEmitter({
-        storeId: response.storeId,
-        ingestUrl: response.ingestUrl,
-        location: response.location,
-        productId,
-      });
+      storeId: response.storeId,
+      ingestUrl: response.ingestUrl,
+      location: response.location,
+      productId,
+    });
 
   // Lower priority inserts first so higher priority sits closer to the anchor (afterend).
   const ordered = [...response.blocks].sort((a, b) => a.priority - b.priority);

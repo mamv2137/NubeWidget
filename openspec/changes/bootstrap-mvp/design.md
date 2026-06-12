@@ -102,7 +102,8 @@ detects context (PDP/cart) client-side, calls `/runtime/v1/config?store=&locatio
 Component, applies `theme` tokens as CSS custom properties, and wires events via
 `navigator.sendBeacon` (batched). `assisted_add_to_cart` is a heuristic: our block CTA click +
 an add-to-cart in the same session (hook TN add-to-cart / `LS`), reconciled later with `order/*`
-webhooks if needed.
+webhooks if needed. Rationale for Web Components + Shadow DOM (vs iframe / scoped classes) is
+recorded in `docs/adr/0001-web-components-storefront-runtime.md`.
 
 ### D7 — Contracts-first
 All cross-surface payloads are Zod schemas in `@nube/contracts`: `StorefrontEvent`, `RuntimeConfig`,

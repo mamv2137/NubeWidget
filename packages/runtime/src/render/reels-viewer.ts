@@ -147,7 +147,9 @@ export function openReelsViewer(
     "touchstart",
     (e) => {
       if (e.touches.length !== 1) return;
-      startY = e.touches[0].clientY;
+      const touch = e.touches[0];
+      if (!touch) return;
+      startY = touch.clientY;
       dragging = true;
       track.style.transition = "none";
     },
@@ -158,7 +160,9 @@ export function openReelsViewer(
     "touchmove",
     (e) => {
       if (!dragging || e.touches.length !== 1) return;
-      const dy = e.touches[0].clientY - startY;
+      const touch = e.touches[0];
+      if (!touch) return;
+      const dy = touch.clientY - startY;
       setTransform(dy, false);
     },
     { passive: true },
@@ -169,7 +173,9 @@ export function openReelsViewer(
     (e) => {
       if (!dragging) return;
       dragging = false;
-      const dy = e.changedTouches[0].clientY - startY;
+      const touch = e.changedTouches[0];
+      if (!touch) return;
+      const dy = touch.clientY - startY;
       if (dy < -48) go(1);
       else if (dy > 48) go(-1);
       else setTransform(0, true);
