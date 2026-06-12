@@ -235,6 +235,7 @@ export function listPdpPreviewBlocks(storeId: string) {
           structuralVariant: i.structuralVariant,
           theme: i.theme,
           config: i.config,
+          placementId: p.id,
           priority: p.priority,
           anchor: p.anchor,
         };

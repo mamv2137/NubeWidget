@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2, Check } from "lucide-react";
@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { api, ClientApiError } from "@/lib/client";
+import { api, ClientApiError, type PlacementDTO } from "@/lib/client";
 import { ContentFields } from "./content-fields";
 import { StyleControls } from "./style-controls";
 import { PlacementEditor } from "./placement-editor";
@@ -47,6 +47,24 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
+  const [pdpPlacement, setPdpPlacement] = useState<PlacementDTO | null>(null);
+
+  const refreshPlacements = useCallback(() => {
+    api
+      .listPlacements(instance.id)
+      .then((r) => {
+        const pdp =
+          r.placements
+            .filter((p) => p.location === "pdp" && p.enabled)
+            .sort((a, b) => b.priority - a.priority)[0] ?? null;
+        setPdpPlacement(pdp);
+      })
+      .catch(() => undefined);
+  }, [instance.id]);
+
+  useEffect(() => {
+    refreshPlacements();
+  }, [refreshPlacements]);
 
   const snapshot = useMemo(
     () => JSON.stringify({ name, variant, theme, config }),
@@ -160,7 +178,12 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
               />
             </TabsContent>
             <TabsContent value="ubicacion">
-              <PlacementEditor blockId={instance.id} supportedPlacements={catalog.supportedPlacements} />
+              <PlacementEditor
+                blockId={instance.id}
+                supportedPlacements={catalog.supportedPlacements}
+                onPdpPlacementChange={setPdpPlacement}
+                syncPdpAnchor={pdpPlacement?.anchor}
+              />
             </TabsContent>
           </Tabs>
         </div>
@@ -174,6 +197,14 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
                 variant={variant}
                 theme={theme}
                 config={config}
+                placementAnchor={pdpPlacement?.anchor}
+                placementId={pdpPlacement?.id}
+                placementPriority={pdpPlacement?.priority}
+                onPlacementAnchorChange={(anchor) => {
+                  setPdpPlacement((p) => (p ? { ...p, anchor } : p));
+                  refreshPlacements();
+                }}
+                onPlacementsRefresh={refreshPlacements}
               />
             ) : (
               <StaticPreview definitionKey={instance.definitionKey} variant={variant} theme={theme} config={config} />

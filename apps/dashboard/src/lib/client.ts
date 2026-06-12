@@ -47,6 +47,7 @@ export const api = {
         structuralVariant: string;
         theme: ThemeTokens;
         config: Record<string, unknown>;
+        placementId: string;
         priority: number;
         anchor?: string | null;
       }[];

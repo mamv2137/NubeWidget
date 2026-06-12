@@ -34,7 +34,7 @@
       body.nw-mode-context #nw-isolated-canvas { display: none !important; }
       body.nw-mode-context #nw-pdp-canvas { display: block; }
       #nw-isolated-anchor { min-height: 1px; }
-      /* PDP context */
+      /* PDP context — mirrors common Tiendanube theme zones */
       #nw-pdp-canvas { display: none; }
       .wrap { max-width: 100%; margin: 0 auto; padding: 24px 16px 48px; }
       .gallery {
@@ -44,12 +44,13 @@
         margin-bottom: 16px;
       }
       h1 { margin: 0 0 4px; font-size: 1.35rem; font-weight: 700; line-height: 1.3; }
-      .price { font-size: 1.25rem; font-weight: 700; margin-bottom: 4px; }
+      .price { font-size: 1.25rem; font-weight: 700; }
       .price-old { font-size: 0.9rem; color: #888; text-decoration: line-through; margin-left: 8px; font-weight: 400; }
+      .price-row { margin-bottom: 0; }
+      .js-product-form { margin-top: 12px; }
       .buy {
         display: block;
         width: 100%;
-        margin-top: 12px;
         background: #111;
         color: #fff;
         border: 0;
@@ -59,6 +60,12 @@
         font-size: 0.95rem;
         cursor: default;
       }
+      [data-component="product"] {
+        margin-top: 16px;
+        padding-top: 16px;
+        border-top: 1px solid #e5e5ea;
+      }
+      .product-description { margin: 0; font-size: 0.95rem; line-height: 1.55; color: #444; }
       .hint { margin-top: 24px; font-size: 12px; color: #999; text-align: center; }
     </style>
   </head>
@@ -69,14 +76,28 @@
 
     <main id="nw-pdp-canvas" class="wrap">
       <div class="gallery" aria-hidden="true"></div>
-      <div id="nw-pdp-product-info" data-store="product-info">
+
+      <div data-store="product-info">
         <h1>Producto de demostración</h1>
-        <div>
+        <div class="price-row">
           <span class="price">$ 19.900</span>
           <span class="price-old">$ 24.900</span>
         </div>
-        <button class="buy" type="button" tabindex="-1">Agregar al carrito</button>
       </div>
+
+      <form class="js-product-form" action="/comprar/" method="post">
+        <button class="buy" type="button" tabindex="-1">Agregar al carrito</button>
+      </form>
+
+      <!-- Hidden form so cart-form anchor preset resolves in preview -->
+      <form action="/cart/add" method="post" hidden aria-hidden="true"></form>
+
+      <div data-component="product">
+        <p class="product-description">
+          Descripción del producto de demostración. Acá suelen ir detalles, medidas y beneficios.
+        </p>
+      </div>
+
       <p class="hint">PDP de demostración · bloques activos con placement PDP</p>
     </main>
 

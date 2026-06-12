@@ -17,11 +17,20 @@ interface BootPayload {
 
 const noopEmitter = { emit: () => {}, flush: () => {} };
 
+function ensureHostStyles(): void {
+  if (document.getElementById("nube-host-styles")) return;
+  const style = document.createElement("style");
+  style.id = "nube-host-styles";
+  style.textContent = `${ELEMENT_NAME}{display:block;margin-block:var(--nw-host-margin,12px);margin-inline:0}`;
+  document.head.appendChild(style);
+}
+
 export function mount(boot: BootPayload): void {
   const { response, productId, preview } = boot;
   if (!response.blocks.length) return;
 
   defineSmartBlock();
+  ensureHostStyles();
   const emitter = preview
     ? noopEmitter
     : createEmitter({
@@ -31,7 +40,8 @@ export function mount(boot: BootPayload): void {
         productId,
       });
 
-  const ordered = [...response.blocks].sort((a, b) => b.priority - a.priority);
+  // Lower priority inserts first so higher priority sits closer to the anchor (afterend).
+  const ordered = [...response.blocks].sort((a, b) => a.priority - b.priority);
   for (const block of ordered) {
     const anchor = resolveAnchor(block, response.location);
     if (!anchor) {

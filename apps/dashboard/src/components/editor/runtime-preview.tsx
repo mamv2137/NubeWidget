@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Maximize2, Minimize2 } from "lucide-react";
+import { GripVertical, Loader2, Maximize2, Minimize2 } from "lucide-react";
+import { ANCHOR_PRESETS, anchorPresetId, anchorPresetLabel, type PlacementLocation } from "@nube/contracts";
 import type { RenderableBlock, ThemeTokens } from "@nube/contracts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -18,6 +19,11 @@ export interface RuntimePreviewProps {
   variant: string;
   theme: ThemeTokens;
   config: Record<string, unknown>;
+  placementAnchor?: string | null;
+  placementId?: string | null;
+  placementPriority?: number;
+  onPlacementAnchorChange?: (anchor: string | null) => void | Promise<void>;
+  onPlacementsRefresh?: () => void;
 }
 
 interface ContextBlock {
@@ -27,6 +33,7 @@ interface ContextBlock {
   structuralVariant: string;
   theme: ThemeTokens;
   config: Record<string, unknown>;
+  placementId: string;
   priority: number;
   anchor?: string | null;
 }
@@ -38,7 +45,7 @@ const VIEWPORTS: { w: PreviewViewport; label: string }[] = [
 ];
 
 const ISOLATED_ANCHOR = "#nw-isolated-anchor";
-const PDP_ANCHOR = "#nw-pdp-product-info";
+const PDP_ANCHOR_PRESETS = ANCHOR_PRESETS.pdp.filter((p) => p.id !== "auto" && p.selector);
 
 function toRenderable(
   id: string,
@@ -60,6 +67,29 @@ function toRenderable(
   };
 }
 
+function priorityFromOrder(id: string, orderIds: string[]): number {
+  const idx = orderIds.indexOf(id);
+  if (idx === -1) return 0;
+  return (orderIds.length - idx) * 10;
+}
+
+function defaultOrderIds(blocks: ContextBlock[], primaryId: string): string[] {
+  const all = [...blocks];
+  if (!all.some((b) => b.id === primaryId)) {
+    all.push({
+      id: primaryId,
+      name: "Este bloque",
+      definitionKey: "",
+      structuralVariant: "",
+      theme: {} as ThemeTokens,
+      config: {},
+      placementId: "",
+      priority: 0,
+    });
+  }
+  return all.sort((a, b) => b.priority - a.priority).map((b) => b.id);
+}
+
 export function RuntimePreview(props: RuntimePreviewProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const readyRef = useRef(false);
@@ -70,6 +100,27 @@ export function RuntimePreview(props: RuntimePreviewProps) {
   const [contextBlocks, setContextBlocks] = useState<ContextBlock[]>([]);
   const [enabledIds, setEnabledIds] = useState<Set<string>>(new Set());
   const [fullscreen, setFullscreen] = useState(false);
+  const [orderIds, setOrderIds] = useState<string[]>([]);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  const [anchorDropHover, setAnchorDropHover] = useState<string | null>(null);
+  const [savingAnchor, setSavingAnchor] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
+
+  const loadContext = useCallback(() => {
+    api
+      .previewContext()
+      .then((r) => {
+        setContextBlocks(r.blocks);
+        setEnabledIds(new Set(r.blocks.map((b) => b.id)));
+        setOrderIds(defaultOrderIds(r.blocks, props.instanceId));
+      })
+      .catch(() => setContextBlocks([]));
+  }, [props.instanceId]);
+
+  useEffect(() => {
+    loadContext();
+  }, [loadContext]);
 
   useEffect(() => {
     if (!fullscreen) return;
@@ -80,46 +131,81 @@ export function RuntimePreview(props: RuntimePreviewProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [fullscreen]);
 
-  useEffect(() => {
-    api
-      .previewContext()
-      .then((r) => {
-        setContextBlocks(r.blocks);
-        setEnabledIds(new Set(r.blocks.map((b) => b.id)));
-      })
-      .catch(() => setContextBlocks([]));
-  }, []);
+  const blockById = useMemo(() => {
+    const map = new Map<string, ContextBlock>();
+    for (const b of contextBlocks) map.set(b.id, b);
+    return map;
+  }, [contextBlocks]);
+
+  const effectiveOrder = orderIds.length ? orderIds : defaultOrderIds(contextBlocks, props.instanceId);
 
   const blocksPayload = useMemo(() => {
-    const anchor = canvasMode === "isolated" ? ISOLATED_ANCHOR : PDP_ANCHOR;
+    const primaryAnchor =
+      canvasMode === "isolated" ? ISOLATED_ANCHOR : props.placementAnchor || undefined;
+
     const primary = toRenderable(
       props.instanceId,
       props.definitionKey,
       props.variant,
       props.theme,
       props.config,
-      9999,
-      anchor,
+      priorityFromOrder(props.instanceId, effectiveOrder),
+      primaryAnchor,
     );
 
     if (canvasMode === "isolated") return [primary];
 
-    const siblings = contextBlocks
-      .filter((b) => b.id !== props.instanceId && enabledIds.has(b.id))
-      .map((b) =>
+    const visibleIds = new Set([
+      props.instanceId,
+      ...contextBlocks.filter((b) => b.id !== props.instanceId && enabledIds.has(b.id)).map((b) => b.id),
+    ]);
+
+    const blocks: RenderableBlock[] = [];
+    for (const id of effectiveOrder) {
+      if (!visibleIds.has(id)) continue;
+      if (id === props.instanceId) {
+        blocks.push(primary);
+        continue;
+      }
+      const b = blockById.get(id);
+      if (!b) continue;
+      blocks.push(
         toRenderable(
           b.id,
           b.definitionKey,
           b.structuralVariant,
-          b.theme as ThemeTokens,
+          b.theme,
           b.config as Record<string, unknown>,
-          b.priority,
-          b.anchor ?? PDP_ANCHOR,
+          priorityFromOrder(b.id, effectiveOrder),
+          b.anchor || undefined,
         ),
       );
+    }
 
-    return [...siblings, primary].sort((a, b) => b.priority - a.priority);
-  }, [canvasMode, contextBlocks, enabledIds, props]);
+    // Include any visible block missing from order (e.g. newly enabled sibling)
+    for (const id of visibleIds) {
+      if (blocks.some((b) => b.instance_id === id)) continue;
+      if (id === props.instanceId) {
+        blocks.push(primary);
+        continue;
+      }
+      const b = blockById.get(id);
+      if (!b) continue;
+      blocks.push(
+        toRenderable(
+          b.id,
+          b.definitionKey,
+          b.structuralVariant,
+          b.theme,
+          b.config as Record<string, unknown>,
+          priorityFromOrder(b.id, effectiveOrder),
+          b.anchor || undefined,
+        ),
+      );
+    }
+
+    return blocks;
+  }, [canvasMode, contextBlocks, enabledIds, props, effectiveOrder, blockById]);
 
   const messagePayload = useMemo(
     () =>
@@ -168,9 +254,61 @@ export function RuntimePreview(props: RuntimePreviewProps) {
     return () => window.clearTimeout(timer);
   }, [messagePayload, postUpdate]);
 
+  async function assignAnchor(selector: string | null) {
+    if (!props.placementId) return;
+    setSavingAnchor(true);
+    try {
+      await api.updatePlacement(props.placementId, { anchor: selector });
+      props.onPlacementAnchorChange?.(selector);
+      props.onPlacementsRefresh?.();
+    } finally {
+      setSavingAnchor(false);
+      setAnchorDropHover(null);
+    }
+  }
+
+  async function persistOrder(nextOrder: string[]) {
+    setSavingOrder(true);
+    try {
+      const updates: Promise<unknown>[] = [];
+      nextOrder.forEach((id, idx) => {
+        const priority = (nextOrder.length - idx) * 10;
+        const placementId =
+          id === props.instanceId ? props.placementId : blockById.get(id)?.placementId;
+        if (placementId) {
+          updates.push(api.updatePlacement(placementId, { priority }));
+        }
+      });
+      await Promise.all(updates);
+      setOrderIds(nextOrder);
+      loadContext();
+      props.onPlacementsRefresh?.();
+    } finally {
+      setSavingOrder(false);
+    }
+  }
+
+  function handleReorderDrop(targetId: string) {
+    if (!draggingId || draggingId === targetId) return;
+    const next = [...effectiveOrder];
+    const from = next.indexOf(draggingId);
+    const to = next.indexOf(targetId);
+    if (from === -1 || to === -1) return;
+    next.splice(from, 1);
+    next.splice(to, 0, draggingId);
+    void persistOrder(next);
+    setDraggingId(null);
+    setDragOverId(null);
+  }
+
   const siblingToggles = contextBlocks.filter((b) => b.id !== props.instanceId);
   const iframeWidth = fullscreen ? "100%" : viewport;
   const iframeHeight = fullscreen ? "calc(100vh - 140px)" : 640;
+  const activeAnchorPreset = anchorPresetId("pdp" as PlacementLocation, props.placementAnchor);
+
+  const orderedVisible = effectiveOrder.filter(
+    (id) => id === props.instanceId || enabledIds.has(id),
+  );
 
   return (
     <div
@@ -235,35 +373,141 @@ export function RuntimePreview(props: RuntimePreviewProps) {
         </Button>
       </div>
 
-      {canvasMode === "context" && siblingToggles.length > 0 && (
-        <div className="rounded-lg border bg-white p-3">
-          <p className="mb-2 text-xs font-medium text-[var(--muted-foreground)]">Otros bloques PDP activos</p>
-          <div className="flex flex-wrap gap-2">
-            {siblingToggles.map((b) => (
-              <label
-                key={b.id}
-                className={cn(
-                  "flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs",
-                  enabledIds.has(b.id) && "border-[var(--primary)] bg-[var(--accent)]",
-                )}
-              >
-                <input
-                  type="checkbox"
-                  className="size-3.5 accent-[var(--primary)]"
-                  checked={enabledIds.has(b.id)}
-                  onChange={(e) => {
-                    setEnabledIds((prev) => {
-                      const next = new Set(prev);
-                      if (e.target.checked) next.add(b.id);
-                      else next.delete(b.id);
-                      return next;
-                    });
+      {canvasMode === "context" && (
+        <div className="space-y-3">
+          <div className="rounded-lg border bg-white p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-[var(--muted-foreground)]">
+                Posición del bloque · arrastrá a una zona o hacé clic
+              </p>
+              {savingAnchor && <Loader2 className="size-3.5 animate-spin text-[var(--muted-foreground)]" />}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {PDP_ANCHOR_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setAnchorDropHover(preset.id);
                   }}
-                />
-                {b.name}
-              </label>
-            ))}
+                  onDragLeave={() => setAnchorDropHover(null)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const blockId = e.dataTransfer.getData("text/nw-block");
+                    if (blockId && blockId !== props.instanceId) return;
+                    void assignAnchor(preset.selector);
+                  }}
+                  onClick={() => void assignAnchor(preset.selector)}
+                  disabled={!props.placementId}
+                  className={cn(
+                    "rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors",
+                    activeAnchorPreset === preset.id && "border-[var(--primary)] bg-[var(--accent)]",
+                    anchorDropHover === preset.id && "ring-2 ring-[var(--primary)]",
+                    !props.placementId && "cursor-not-allowed opacity-50",
+                  )}
+                >
+                  <span className="font-medium">{preset.label}</span>
+                </button>
+              ))}
+            </div>
+            {!props.placementId && (
+              <p className="mt-2 text-xs text-[var(--muted-foreground)]">
+                Agregá una ubicación PDP en la pestaña Ubicación para cambiar la posición acá.
+              </p>
+            )}
+            {props.placementId && (
+              <p className="mt-2 text-xs text-[var(--muted-foreground)]">
+                Actual: {anchorPresetLabel("pdp", props.placementAnchor)}
+              </p>
+            )}
           </div>
+
+          {orderedVisible.length > 1 && (
+            <div className="rounded-lg border bg-white p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-[var(--muted-foreground)]">
+                  Orden de bloques · arrastrá para reordenar (mayor arriba = más cerca del ancla)
+                </p>
+                {savingOrder && <Loader2 className="size-3.5 animate-spin text-[var(--muted-foreground)]" />}
+              </div>
+              <ul className="space-y-1">
+                {orderedVisible.map((id) => {
+                  const isPrimary = id === props.instanceId;
+                  const block = isPrimary ? null : blockById.get(id);
+                  const label = isPrimary ? "Este bloque" : (block?.name ?? id);
+                  return (
+                    <li
+                      key={id}
+                      draggable
+                      onDragStart={(e) => {
+                        setDraggingId(id);
+                        e.dataTransfer.setData("text/nw-block", id);
+                        e.dataTransfer.effectAllowed = "move";
+                      }}
+                      onDragEnd={() => {
+                        setDraggingId(null);
+                        setDragOverId(null);
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDragOverId(id);
+                      }}
+                      onDragLeave={() => setDragOverId(null)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (draggingId) handleReorderDrop(id);
+                      }}
+                      className={cn(
+                        "flex cursor-grab items-center gap-2 rounded-md border bg-[var(--muted)]/30 px-2 py-1.5 text-xs active:cursor-grabbing",
+                        isPrimary && "border-[var(--primary)] bg-[var(--accent)]/50",
+                        dragOverId === id && draggingId !== id && "ring-2 ring-[var(--primary)]",
+                        draggingId === id && "opacity-50",
+                      )}
+                    >
+                      <GripVertical className="size-3.5 shrink-0 text-[var(--muted-foreground)]" />
+                      <span className="truncate">{label}</span>
+                      {isPrimary && (
+                        <span className="ml-auto shrink-0 text-[10px] text-[var(--muted-foreground)]">editando</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
+          {siblingToggles.length > 0 && (
+            <div className="rounded-lg border bg-white p-3">
+              <p className="mb-2 text-xs font-medium text-[var(--muted-foreground)]">Otros bloques PDP activos</p>
+              <div className="flex flex-wrap gap-2">
+                {siblingToggles.map((b) => (
+                  <label
+                    key={b.id}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs",
+                      enabledIds.has(b.id) && "border-[var(--primary)] bg-[var(--accent)]",
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      className="size-3.5 accent-[var(--primary)]"
+                      checked={enabledIds.has(b.id)}
+                      onChange={(e) => {
+                        setEnabledIds((prev) => {
+                          const next = new Set(prev);
+                          if (e.target.checked) next.add(b.id);
+                          else next.delete(b.id);
+                          return next;
+                        });
+                      }}
+                    />
+                    {b.name}
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

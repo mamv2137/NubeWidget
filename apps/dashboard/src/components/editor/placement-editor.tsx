@@ -66,9 +66,14 @@ function AnchorPicker({
 export function PlacementEditor({
   blockId,
   supportedPlacements,
+  onPdpPlacementChange,
+  syncPdpAnchor,
 }: {
   blockId: string;
   supportedPlacements: PlacementLocation[];
+  onPdpPlacementChange?: (placement: PlacementDTO | null) => void;
+  /** Keeps Ubicación tab in sync when anchor changes from the preview panel. */
+  syncPdpAnchor?: string | null;
 }) {
   const [placements, setPlacements] = useState<PlacementDTO[]>([]);
   const [loading, setLoading] = useState(true);
@@ -85,6 +90,25 @@ export function PlacementEditor({
   useEffect(() => {
     api.listPlacements(blockId).then((r) => setPlacements(r.placements)).catch(() => setError("No se pudieron cargar las ubicaciones")).finally(() => setLoading(false));
   }, [blockId]);
+
+  useEffect(() => {
+    if (!onPdpPlacementChange) return;
+    const pdp = placements
+      .filter((p) => p.location === "pdp" && p.enabled)
+      .sort((a, b) => b.priority - a.priority)[0] ?? null;
+    onPdpPlacementChange(pdp);
+  }, [placements, onPdpPlacementChange]);
+
+  useEffect(() => {
+    if (syncPdpAnchor === undefined) return;
+    setPlacements((list) => {
+      const pdp = list
+        .filter((p) => p.location === "pdp" && p.enabled)
+        .sort((a, b) => b.priority - a.priority)[0];
+      if (!pdp || pdp.anchor === syncPdpAnchor) return list;
+      return list.map((p) => (p.id === pdp.id ? { ...p, anchor: syncPdpAnchor } : p));
+    });
+  }, [syncPdpAnchor]);
 
   async function add() {
     setAdding(true);
@@ -141,7 +165,7 @@ export function PlacementEditor({
 
       <div className="rounded-md border bg-[var(--muted)]/40 p-3 text-xs text-[var(--muted-foreground)]">
         Elegí <strong className="font-medium text-[var(--foreground)]">dónde</strong> aparece el bloque en la página.
-        El drag-and-drop visual llegará más adelante; por ahora usamos puntos de anclaje predefinidos del theme.
+        También podés arrastrar el bloque a una zona en la vista previa (modo Contexto PDP).
       </div>
 
       <div className="space-y-2">
