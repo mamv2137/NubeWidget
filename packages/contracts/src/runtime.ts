@@ -2,6 +2,7 @@ import { z } from "zod";
 import { BlockInstance, BlockKey } from "./blocks";
 import { PlacementLocation, RenderMode, StoreId, TiendanubeStoreId } from "./common";
 import { ThemeTokens, PartialThemeTokens } from "./theme";
+import { ElementStyles } from "./style";
 
 /**
  * Contract between the storefront runtime and the `/runtime/v1/config` edge endpoint.
@@ -28,6 +29,8 @@ export const RenderableBlock = z.object({
   structural_variant: z.string(),
   theme: ThemeTokens,
   config: z.record(z.string(), z.unknown()),
+  /** sparse per-element style overrides, keyed by atom id (atomic widget system). */
+  element_styles: ElementStyles.optional(),
   /** optional CSS selector for the placement anchor; runtime falls back to defaults. */
   anchor: z.string().optional(),
   /** how the runtime presents the block; defaults to inline (today's behavior). */

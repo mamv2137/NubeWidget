@@ -20,6 +20,7 @@ import type {
   BlockInstanceStatus,
   PlacementLocation,
   PlacementRules,
+  ElementStyles,
   PartialThemeTokens,
   PlanKey,
   PlanLimits,
@@ -140,6 +141,8 @@ export const blockInstances = pgTable(
     structuralVariant: text("structural_variant").notNull(),
     theme: jsonb("theme").$type<ThemeTokens>().notNull(),
     config: jsonb("config").$type<Record<string, unknown>>().notNull(),
+    /** sparse per-element style overrides (atomic widget system); null = none. */
+    elementStyles: jsonb("element_styles").$type<ElementStyles>(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

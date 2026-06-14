@@ -3,6 +3,7 @@ import { PlacementAnchor } from "./anchors";
 import { BlockInstanceStatus, BlockKey, PlacementRules } from "./blocks";
 import { PlacementLocation, RenderMode } from "./common";
 import { ThemeTokens } from "./theme";
+import { ElementStyles } from "./style";
 import { StorefrontEventType } from "./events";
 import { RecipeKey } from "./recipes";
 import { ActionSpec } from "./actions";
@@ -28,6 +29,8 @@ export const UpdateBlockInstanceInput = z.object({
   theme: ThemeTokens.optional(),
   /** validated against the block definition's own schema server-side. */
   config: z.record(z.string(), z.unknown()).optional(),
+  /** sparse per-element style overrides (atomic widget system). */
+  element_styles: ElementStyles.optional(),
 });
 export type UpdateBlockInstanceInput = z.infer<typeof UpdateBlockInstanceInput>;
 

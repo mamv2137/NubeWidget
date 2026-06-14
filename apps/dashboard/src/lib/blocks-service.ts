@@ -105,6 +105,7 @@ export async function updateInstance(storeId: string, id: string, input: UpdateB
         ...(input.structural_variant !== undefined ? { structuralVariant: input.structural_variant } : {}),
         ...(input.theme !== undefined ? { theme: input.theme } : {}),
         ...(input.config !== undefined ? { config: input.config } : {}),
+        ...(input.element_styles !== undefined ? { elementStyles: input.element_styles } : {}),
         updatedAt: new Date(),
       })
       .where(and(eq(schema.blockInstances.id, id), eq(schema.blockInstances.storeId, storeId)))

@@ -1,0 +1,1 @@
+ALTER TABLE "block_instances" ADD COLUMN IF NOT EXISTS "element_styles" jsonb;

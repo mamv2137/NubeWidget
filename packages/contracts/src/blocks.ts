@@ -3,6 +3,7 @@ import { PlacementAnchor } from "./anchors";
 import { PlacementLocation, RenderMode, Uuid } from "./common";
 import { StorefrontEventType } from "./events";
 import { ThemeTokens } from "./theme";
+import { ElementStyles } from "./style";
 
 /**
  * Block-related contracts shared by the catalog, dashboard editor and runtime.
@@ -71,5 +72,6 @@ export const BlockInstance = z.object({
   structural_variant: z.string(),
   theme: ThemeTokens,
   config: z.record(z.string(), z.unknown()),
+  element_styles: ElementStyles.optional(),
 });
 export type BlockInstance = z.infer<typeof BlockInstance>;

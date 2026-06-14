@@ -86,6 +86,7 @@ export async function resolveRuntimeConfig(
         config: inst.config as Record<string, unknown>,
         priority: best.priority,
         render_mode: (best.renderMode ?? "inline") as RenderMode,
+        ...(inst.elementStyles ? { element_styles: inst.elementStyles } : {}),
         ...(best.anchor ? { anchor: best.anchor } : {}),
       });
     }
