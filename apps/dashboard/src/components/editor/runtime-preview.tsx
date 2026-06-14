@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Loader2, Maximize2, Minimize2 } from "lucide-react";
-import { ANCHOR_PRESETS, anchorPresetId, anchorPresetLabel, type PlacementLocation } from "@nube/contracts";
+import { Loader2, Maximize2, Minimize2 } from "lucide-react";
 import type { RenderableBlock, ThemeTokens } from "@nube/contracts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -45,7 +44,6 @@ const VIEWPORTS: { w: PreviewViewport; label: string }[] = [
 ];
 
 const ISOLATED_ANCHOR = "#nw-isolated-anchor";
-const PDP_ANCHOR_PRESETS = ANCHOR_PRESETS.pdp.filter((p) => p.kind === "sdk" && p.selector);
 
 function toRenderable(
   id: string,
@@ -102,8 +100,6 @@ export function RuntimePreview(props: RuntimePreviewProps) {
   const [enabledIds, setEnabledIds] = useState<Set<string>>(new Set());
   const [fullscreen, setFullscreen] = useState(false);
   const [orderIds, setOrderIds] = useState<string[]>([]);
-  const [savingAnchor, setSavingAnchor] = useState(false);
-  const [savingOrder, setSavingOrder] = useState(false);
 
   const loadContext = useCallback(
     (opts?: { preserveOrder?: boolean; orderOverride?: string[] }) => {
@@ -262,60 +258,7 @@ export function RuntimePreview(props: RuntimePreviewProps) {
     return () => window.clearTimeout(timer);
   }, [messagePayload, postUpdate]);
 
-  async function assignAnchor(selector: string | null) {
-    if (!props.placementId) return;
-    setSavingAnchor(true);
-    try {
-      await api.updatePlacement(props.placementId, { anchor: selector });
-      props.onPlacementAnchorChange?.(selector);
-      props.onPlacementsRefresh?.();
-    } finally {
-      setSavingAnchor(false);
-    }
-  }
-
-  async function persistOrder(nextOrder: string[]) {
-    setOrderIds(nextOrder);
-    setSavingOrder(true);
-    try {
-      const updates: Promise<unknown>[] = [];
-      nextOrder.forEach((id, idx) => {
-        const priority = (nextOrder.length - idx) * 10;
-        const placementId =
-          id === props.instanceId ? props.placementId : blockById.get(id)?.placementId;
-        if (placementId) {
-          updates.push(api.updatePlacement(placementId, { priority }));
-        }
-      });
-      await Promise.all(updates);
-      loadContext({ preserveOrder: true, orderOverride: nextOrder });
-      props.onPlacementsRefresh?.();
-    } catch {
-      loadContext();
-    } finally {
-      setSavingOrder(false);
-    }
-  }
-
-  /** Move a block one step within the visible order (reuses persistOrder, keeps hidden siblings). */
-  function move(id: string, dir: -1 | 1) {
-    const visible = effectiveOrder.filter((x) => x === props.instanceId || enabledIds.has(x));
-    const target = visible[visible.indexOf(id) + dir];
-    if (target === undefined) return;
-    const next = [...effectiveOrder];
-    const from = next.indexOf(id);
-    const to = next.indexOf(target);
-    if (from === -1 || to === -1) return;
-    next.splice(from, 1);
-    next.splice(to, 0, id);
-    void persistOrder(next);
-  }
-
   const siblingToggles = contextBlocks.filter((b) => b.id !== props.instanceId);
-  const activeAnchorPreset = anchorPresetId("pdp" as PlacementLocation, props.placementAnchor);
-  const orderedVisible = effectiveOrder.filter(
-    (id) => id === props.instanceId || enabledIds.has(id),
-  );
 
   const toolbar = (
     <div className="flex shrink-0 flex-wrap items-center gap-2 rounded-lg border bg-white p-2">
@@ -379,99 +322,6 @@ export function RuntimePreview(props: RuntimePreviewProps) {
   const contextPanels =
     canvasMode === "context" ? (
       <div className="space-y-3">
-        <div className="rounded-lg border bg-white p-3">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-[var(--muted-foreground)]">
-              Posición · clic en una zona
-            </p>
-            {savingAnchor && <Loader2 className="size-3.5 animate-spin text-[var(--muted-foreground)]" />}
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {PDP_ANCHOR_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => void assignAnchor(preset.selector)}
-                disabled={!props.placementId}
-                className={cn(
-                  "cursor-pointer rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors select-none",
-                  activeAnchorPreset === preset.id && "border-[var(--primary)] bg-[var(--accent)]",
-                  !props.placementId && "pointer-events-none opacity-50",
-                )}
-              >
-                <span className="font-medium">{preset.label}</span>
-              </button>
-            ))}
-          </div>
-          {!props.placementId && (
-            <p className="mt-2 text-xs text-[var(--muted-foreground)]">
-              Agregá una ubicación PDP en la pestaña Ubicación para cambiar la posición acá.
-            </p>
-          )}
-          {props.placementId && (
-            <p className="mt-2 text-xs text-[var(--muted-foreground)]">
-              Actual: {anchorPresetLabel("pdp", props.placementAnchor)}
-            </p>
-          )}
-        </div>
-
-        {orderedVisible.length > 1 && (
-          <div className="rounded-lg border bg-white p-3">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <p className="text-xs font-medium text-[var(--muted-foreground)]">
-                Orden · usá ↑/↓ (arriba = más cerca del ancla)
-              </p>
-              {savingOrder && <Loader2 className="size-3.5 animate-spin text-[var(--muted-foreground)]" />}
-            </div>
-            <ul className="space-y-1">
-              {orderedVisible.map((id, idx) => {
-                const isPrimary = id === props.instanceId;
-                const block = isPrimary ? null : blockById.get(id);
-                const label = isPrimary ? "Este bloque" : (block?.name ?? id);
-                return (
-                  <li
-                    key={id}
-                    className={cn(
-                      "flex items-center gap-2 rounded-md border bg-[var(--muted)]/30 px-2 py-1.5 text-xs",
-                      isPrimary && "border-[var(--primary)] bg-[var(--accent)]/50",
-                    )}
-                  >
-                    <div className="flex shrink-0 items-center">
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="size-6"
-                        aria-label="Subir"
-                        disabled={idx === 0 || savingOrder}
-                        onClick={() => move(id, -1)}
-                      >
-                        <ArrowUp className="size-3.5" />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="size-6"
-                        aria-label="Bajar"
-                        disabled={idx === orderedVisible.length - 1 || savingOrder}
-                        onClick={() => move(id, 1)}
-                      >
-                        <ArrowDown className="size-3.5" />
-                      </Button>
-                    </div>
-                    <span className="truncate">{label}</span>
-                    {isPrimary && (
-                      <span className="ml-auto shrink-0 text-[10px] text-[var(--muted-foreground)]">editando</span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-
         {siblingToggles.length > 0 && (
           <div className="rounded-lg border bg-white p-3">
             <p className="mb-2 text-xs font-medium text-[var(--muted-foreground)]">Otros bloques PDP activos</p>
