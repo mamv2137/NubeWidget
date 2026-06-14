@@ -54,7 +54,7 @@ export default function NewBlockPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl p-8">
+    <div className="mx-auto max-w-5xl">
       <Button variant="ghost" size="sm" className="mb-4" onClick={() => router.push("/blocks")}>
         <ArrowLeft className="size-4" /> Volver
       </Button>

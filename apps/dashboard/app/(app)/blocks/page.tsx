@@ -16,7 +16,7 @@ export default async function BlocksPage() {
   const blocks = await listInstances(storeId);
 
   return (
-    <div className="mx-auto max-w-5xl p-8">
+    <div className="mx-auto max-w-5xl">
       <header className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Widgets</h1>

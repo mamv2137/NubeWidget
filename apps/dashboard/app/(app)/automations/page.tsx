@@ -53,13 +53,13 @@ export default function AutomationsPage() {
   }
 
   if (loading) {
-    return <div className="p-8"><Loader2 className="size-5 animate-spin" /></div>;
+    return <div><Loader2 className="size-5 animate-spin" /></div>;
   }
 
   const enabledKeys = new Set(automations.map((a) => a.recipeKey));
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 p-8">
+    <div className="mx-auto max-w-4xl space-y-8">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Automatizaciones</h1>
         <p className="text-sm text-[var(--muted-foreground)]">
