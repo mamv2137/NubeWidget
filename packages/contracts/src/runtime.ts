@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { BlockInstance, BlockKey } from "./blocks";
 import { PlacementLocation, RenderMode, StoreId, TiendanubeStoreId } from "./common";
-import { ThemeTokens } from "./theme";
+import { ThemeTokens, PartialThemeTokens } from "./theme";
 
 /**
  * Contract between the storefront runtime and the `/runtime/v1/config` edge endpoint.
@@ -42,6 +42,8 @@ export const RuntimeConfigResponse = z.object({
   location: PlacementLocation,
   /** absolute URL of the ingestion endpoint so the loader needs no build-time config. */
   ingestUrl: z.string().url(),
+  /** store-theme (brand) layer of the token cascade; null until the analyzer fills it. */
+  storeTheme: PartialThemeTokens.nullish(),
   blocks: z.array(RenderableBlock),
 });
 export type RuntimeConfigResponse = z.infer<typeof RuntimeConfigResponse>;

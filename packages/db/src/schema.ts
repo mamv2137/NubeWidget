@@ -20,6 +20,7 @@ import type {
   BlockInstanceStatus,
   PlacementLocation,
   PlacementRules,
+  PartialThemeTokens,
   PlanKey,
   PlanLimits,
   RecipeCondition,
@@ -85,6 +86,8 @@ export const stores = pgTable(
     /** encrypted access token (never returned to clients). */
     accessTokenEnc: text("access_token_enc"),
     scopes: text("scopes").array().notNull().default([]),
+    /** store-theme (brand) layer of the widget token cascade; null until the analyzer fills it. */
+    themeTokens: jsonb("theme_tokens").$type<PartialThemeTokens>(),
     planKey: planKey("plan_key").notNull().default("free"),
     status: storeStatus("status").notNull().default("active"),
     installedAt: timestamp("installed_at", { withTimezone: true }).notNull().defaultNow(),

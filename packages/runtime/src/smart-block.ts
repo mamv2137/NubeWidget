@@ -1,4 +1,5 @@
-import type { RenderableBlock, StorefrontEventType } from "@nube/contracts";
+import type { PartialThemeTokens, RenderableBlock, StorefrontEventType } from "@nube/contracts";
+import { mergeThemeLayers } from "@nube/contracts";
 import { BASE_CSS } from "./css";
 import { animationCss, themeToVars, varsToCssText } from "./theme";
 import { getRenderer } from "./render";
@@ -15,6 +16,8 @@ export const ELEMENT_NAME = "nube-smart-block";
 class NubeSmartBlock extends HTMLElement {
   block?: RenderableBlock;
   pageEmit?: PageEmit;
+  /** store-theme (brand) layer of the token cascade; merged under the widget custom theme. */
+  storeTheme?: PartialThemeTokens | null;
   private rendered = false;
 
   connectedCallback() {
@@ -35,7 +38,9 @@ class NubeSmartBlock extends HTMLElement {
 
     const root = document.createElement("div");
     root.className = "nw-root";
-    root.style.cssText = varsToCssText(themeToVars(block.theme));
+    // Root role tokens resolve through the cascade (store theme under the widget custom theme).
+    const resolvedTheme = mergeThemeLayers({ store: this.storeTheme ?? undefined, custom: block.theme });
+    root.style.cssText = varsToCssText(themeToVars(resolvedTheme));
     shadow.appendChild(root);
 
     const emit = (type: StorefrontEventType, props?: Record<string, unknown>) =>

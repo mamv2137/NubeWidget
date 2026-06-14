@@ -60,6 +60,7 @@ export function mount(boot: BootPayload): void {
       const mode = (block.render_mode ?? "inline") as RenderMode;
       const node = document.createElement(ELEMENT_NAME) as NubeSmartBlock;
       node.block = block;
+      node.storeTheme = response.storeTheme;
       node.pageEmit = (type, blockInstanceId, props) => emitter.emit(type, blockInstanceId, props);
 
       let effectiveMode: RenderMode = mode;

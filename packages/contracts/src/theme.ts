@@ -17,28 +17,48 @@ const FontFamily = z.enum(["inherit", "sans", "serif", "mono"]);
 const FontWeight = z.enum(["normal", "medium", "semibold", "bold"]);
 const Animation = z.enum(["none", "fade", "slide-up", "scale"]);
 
+const ThemeColors = z
+  .object({
+    bg: HexColor,
+    surface: HexColor.optional(),
+    text: HexColor,
+    muted: HexColor.optional(),
+    accent: HexColor,
+    accentText: HexColor.optional(),
+    border: HexColor.optional(),
+  })
+  .strict();
+
+const ThemeTypography = z
+  .object({
+    fontFamily: FontFamily.default("inherit"),
+    headingWeight: FontWeight.default("bold"),
+    bodyWeight: FontWeight.default("normal"),
+  })
+  .strict();
+
 export const ThemeTokens = z.object({
-  colors: z
-    .object({
-      bg: HexColor,
-      surface: HexColor.optional(),
-      text: HexColor,
-      muted: HexColor.optional(),
-      accent: HexColor,
-      accentText: HexColor.optional(),
-      border: HexColor.optional(),
-    })
-    .strict(),
-  typography: z
-    .object({
-      fontFamily: FontFamily.default("inherit"),
-      headingWeight: FontWeight.default("bold"),
-      bodyWeight: FontWeight.default("normal"),
-    })
-    .strict(),
+  colors: ThemeColors,
+  typography: ThemeTypography,
   radius: Radius.default("md"),
   spacing: Spacing.default("md"),
   shadow: Shadow.default("sm"),
   animation: Animation.default("fade"),
 });
 export type ThemeTokens = z.infer<typeof ThemeTokens>;
+
+/**
+ * Deep-partial theme for the store-theme (brand) layer of the cascade — every role/token optional.
+ * Filled later by the store-theme analyzer; null/empty until then.
+ */
+export const PartialThemeTokens = z
+  .object({
+    colors: ThemeColors.partial().optional(),
+    typography: ThemeTypography.partial().optional(),
+    radius: Radius.optional(),
+    spacing: Spacing.optional(),
+    shadow: Shadow.optional(),
+    animation: Animation.optional(),
+  })
+  .partial();
+export type PartialThemeTokens = z.infer<typeof PartialThemeTokens>;

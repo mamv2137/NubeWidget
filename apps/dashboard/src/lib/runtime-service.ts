@@ -40,7 +40,7 @@ export async function resolveRuntimeConfig(
 ): Promise<RuntimeConfigResponse | null> {
   const store = await withSystem(async (tx) => {
     const rows = await tx
-      .select({ id: schema.stores.id, status: schema.stores.status })
+      .select({ id: schema.stores.id, status: schema.stores.status, themeTokens: schema.stores.themeTokens })
       .from(schema.stores)
       .where(eq(schema.stores.tnStoreId, tnStoreId))
       .limit(1);
@@ -96,6 +96,7 @@ export async function resolveRuntimeConfig(
     storeId: store.id,
     location,
     ingestUrl,
+    storeTheme: store.themeTokens ?? null,
     blocks,
   };
 }
