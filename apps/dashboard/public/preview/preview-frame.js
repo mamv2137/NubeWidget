@@ -1,6 +1,34 @@
 (function () {
   var PARENT_ORIGIN = window.location.origin;
-  var state = { mode: "isolated", layout: "mobile", primaryId: null, modalOpen: false };
+  var state = { mode: "isolated", layout: "mobile", primaryId: null, modalOpen: false, selectedAtomId: null };
+
+  /** Outline the selected atom across all mounted widgets (atoms live in shadow roots). */
+  function applyHighlight() {
+    document.querySelectorAll("nube-smart-block").forEach(function (host) {
+      var sr = host.shadowRoot;
+      if (!sr) return;
+      sr.querySelectorAll("[data-nw-atom]").forEach(function (el) {
+        var on = state.selectedAtomId && el.getAttribute("data-nw-atom") === state.selectedAtomId;
+        el.style.outline = on ? "2px solid #2563eb" : "";
+        el.style.outlineOffset = on ? "2px" : "";
+      });
+    });
+  }
+
+  // Click an atom → tell the parent (element inspector selection).
+  document.addEventListener("click", function (e) {
+    var path = e.composedPath ? e.composedPath() : [];
+    for (var i = 0; i < path.length; i++) {
+      var node = path[i];
+      if (node && node.getAttribute && node.getAttribute("data-nw-atom")) {
+        window.parent.postMessage(
+          { type: "nw-atom-selected", atomId: node.getAttribute("data-nw-atom") },
+          PARENT_ORIGIN,
+        );
+        return;
+      }
+    }
+  });
 
   function cleanup() {
     document.querySelectorAll("nube-smart-block").forEach(function (n) {
@@ -51,6 +79,8 @@
         structural_variant: b.structural_variant,
         theme: b.theme,
         config: b.config,
+        element_styles: b.element_styles,
+        render_mode: b.render_mode,
         priority: b.priority != null ? b.priority : 0,
         anchor: b.anchor,
       };
@@ -70,6 +100,7 @@
       window.setTimeout(openPrimaryModal, 60);
     }
 
+    window.setTimeout(applyHighlight, 0);
     window.parent.postMessage({ type: "nw-preview-mounted" }, PARENT_ORIGIN);
   }
 
@@ -81,7 +112,9 @@
     if (data.type === "nw-preview-update") {
       if (data.mode) setMode(data.mode);
       if (data.layout) setLayout(data.layout);
+      state.selectedAtomId = data.selectedAtomId || null;
       if (data.blocks) mountBlocks(data.blocks, data.primaryId, data.modalOpen);
+      else applyHighlight();
     }
     if (data.type === "nw-preview-ping") {
       window.parent.postMessage({ type: "nw-preview-ready" }, PARENT_ORIGIN);

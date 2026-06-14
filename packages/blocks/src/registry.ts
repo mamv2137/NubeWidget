@@ -73,6 +73,7 @@ function toCatalogEntry(def: BlockDefinition): CatalogEntry {
     structuralVariants: def.structuralVariants,
     emittedEvents: def.emittedEvents,
     presets: def.presets,
+    editableElements: def.editableElements,
   };
 }
 

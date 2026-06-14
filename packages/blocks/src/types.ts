@@ -44,6 +44,12 @@ export interface StructuralVariant {
   label: string;
 }
 
+/** An atom a merchant can style per-element; `id` matches the renderer's `data-nw-atom`. */
+export interface EditableElement {
+  id: string;
+  label: string;
+}
+
 /** A ready-to-use starting point. Picking a preset yields a complete, valid instance. */
 export interface Preset {
   id: string;
@@ -67,6 +73,8 @@ export interface BlockDefinition<TConfig extends Record<string, unknown> = Recor
   structuralVariants: StructuralVariant[];
   emittedEvents: StorefrontEventType[];
   presets: Preset[];
+  /** atoms the merchant can style per-element (element inspector). */
+  editableElements?: EditableElement[];
 }
 
 /** Serializable catalog entry sent to the dashboard (no Zod schema — not serializable). */
@@ -80,4 +88,5 @@ export interface CatalogEntry {
   structuralVariants: StructuralVariant[];
   emittedEvents: StorefrontEventType[];
   presets: Preset[];
+  editableElements?: EditableElement[];
 }

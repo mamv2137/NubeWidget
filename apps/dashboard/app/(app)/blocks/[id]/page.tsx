@@ -22,6 +22,7 @@ export default async function EditorPage({ params }: { params: Promise<{ id: str
     structuralVariant: instance.structuralVariant,
     theme: instance.theme,
     config: instance.config as Record<string, unknown>,
+    elementStyles: instance.elementStyles ?? {},
   };
 
   return <BlockEditor instance={editorInstance} catalog={catalog} />;

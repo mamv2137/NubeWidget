@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Maximize2, Minimize2 } from "lucide-react";
-import type { RenderableBlock, ThemeTokens } from "@nube/contracts";
+import type { ElementStyles, RenderableBlock, ThemeTokens } from "@nube/contracts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -18,6 +18,10 @@ export interface RuntimePreviewProps {
   variant: string;
   theme: ThemeTokens;
   config: Record<string, unknown>;
+  elementStyles?: ElementStyles;
+  selectedAtomId?: string | null;
+  /** called when an atom is clicked in the preview (element inspector selection). */
+  onSelectElement?: (atomId: string) => void;
   placementAnchor?: string | null;
   placementId?: string | null;
   placementPriority?: number;
@@ -53,6 +57,7 @@ function toRenderable(
   config: Record<string, unknown>,
   priority: number,
   anchor?: string | null,
+  elementStyles?: ElementStyles,
 ): RenderableBlock {
   return {
     instance_id: id,
@@ -62,6 +67,7 @@ function toRenderable(
     config,
     priority,
     render_mode: "inline",
+    ...(elementStyles && Object.keys(elementStyles).length ? { element_styles: elementStyles } : {}),
     ...(anchor ? { anchor } : {}),
   };
 }
@@ -155,6 +161,7 @@ export function RuntimePreview(props: RuntimePreviewProps) {
       props.config,
       priorityFromOrder(props.instanceId, effectiveOrder),
       primaryAnchor,
+      props.elementStyles,
     );
 
     if (canvasMode === "isolated") return [primary];
@@ -218,8 +225,9 @@ export function RuntimePreview(props: RuntimePreviewProps) {
         blocks: blocksPayload,
         primaryId: props.instanceId,
         modalOpen: modalPreviewOpen,
+        selectedAtomId: props.selectedAtomId ?? null,
       }),
-    [canvasMode, previewLayout, blocksPayload, props.instanceId, modalPreviewOpen],
+    [canvasMode, previewLayout, blocksPayload, props.instanceId, modalPreviewOpen, props.selectedAtomId],
   );
 
   const postToIframe = useCallback((message: unknown) => {
@@ -241,6 +249,8 @@ export function RuntimePreview(props: RuntimePreviewProps) {
       } else if (e.data?.type === "nw-preview-mounted") {
         readyRef.current = true;
         setLoading(false);
+      } else if (e.data?.type === "nw-atom-selected" && typeof e.data.atomId === "string") {
+        props.onSelectElement?.(e.data.atomId);
       }
     };
     window.addEventListener("message", onMessage);

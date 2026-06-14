@@ -58,6 +58,7 @@ export const trustBenefits: BlockDefinition<TrustBenefitsConfig> = {
     { value: "grid", label: "Grilla" },
     { value: "row", label: "Fila" },
   ],
+  editableElements: [{ id: "title", label: "Título" }],
   emittedEvents: ["block_viewed", "block_clicked"],
   presets: [
     {

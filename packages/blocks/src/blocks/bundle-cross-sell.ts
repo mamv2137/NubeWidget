@@ -40,6 +40,11 @@ export const bundleCrossSell: BlockDefinition<BundleCrossSellConfig> = {
     { value: "stacked", label: "Apilado" },
     { value: "inline", label: "En línea" },
   ],
+  editableElements: [
+    { id: "title", label: "Título" },
+    { id: "discount", label: "Etiqueta de descuento" },
+    { id: "cta", label: "Botón (CTA)" },
+  ],
   emittedEvents: ["block_viewed", "block_clicked", "assisted_add_to_cart"],
   presets: [
     {

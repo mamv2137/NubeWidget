@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2, Check } from "lucide-react";
-import type { ThemeTokens } from "@nube/contracts";
+import type { ElementStyles, ThemeTokens } from "@nube/contracts";
 import type { CatalogEntry } from "@nube/blocks";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +18,7 @@ import { StyleControls } from "./style-controls";
 import { PlacementEditor } from "./placement-editor";
 import { StaticPreview } from "./static-preview";
 import { RuntimePreview } from "./runtime-preview";
+import { ElementInspector } from "./element-inspector";
 import { withDefaultTableConfig } from "./content-modal-defaults";
 import { BlockMetrics } from "./block-metrics";
 import { DeleteBlockButton } from "@/components/delete-block-button";
@@ -30,19 +31,28 @@ export interface EditorInstance {
   structuralVariant: string;
   theme: ThemeTokens;
   config: Record<string, unknown>;
+  elementStyles: ElementStyles;
 }
 
-const TABS = ["contenido", "estilo", "ubicacion"] as const;
+const TABS = ["contenido", "estilo", "elementos", "ubicacion"] as const;
 
 export function BlockEditor({ instance, catalog }: { instance: EditorInstance; catalog: CatalogEntry }) {
   const router = useRouter();
   const tabParam = useSearchParams().get("tab");
-  const initialTab = TABS.includes(tabParam as (typeof TABS)[number]) ? tabParam! : "contenido";
+  const editableElements = catalog.editableElements ?? [];
+  const hasElements = editableElements.length > 0;
+  const useLivePreview =
+    ["content-modal", "style-reel"].includes(instance.definitionKey) || hasElements;
+
+  const validInitial = TABS.includes(tabParam as (typeof TABS)[number]) && (tabParam !== "elementos" || hasElements);
+  const [activeTab, setActiveTab] = useState<string>(validInitial ? tabParam! : "contenido");
   const [name, setName] = useState(instance.name);
   const [status, setStatus] = useState(instance.status);
   const [variant, setVariant] = useState(instance.structuralVariant);
   const [theme, setTheme] = useState<ThemeTokens>(instance.theme);
   const [config, setConfig] = useState<Record<string, unknown>>(instance.config);
+  const [elementStyles, setElementStyles] = useState<ElementStyles>(instance.elementStyles ?? {});
+  const [selectedAtomId, setSelectedAtomId] = useState<string | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -67,11 +77,11 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
   }, [refreshPlacements]);
 
   const snapshot = useMemo(
-    () => JSON.stringify({ name, variant, theme, config }),
-    [name, variant, theme, config],
+    () => JSON.stringify({ name, variant, theme, config, elementStyles }),
+    [name, variant, theme, config, elementStyles],
   );
   const initial = useMemo(
-    () => JSON.stringify({ name: instance.name, variant: instance.structuralVariant, theme: instance.theme, config: instance.config }),
+    () => JSON.stringify({ name: instance.name, variant: instance.structuralVariant, theme: instance.theme, config: instance.config, elementStyles: instance.elementStyles ?? {} }),
     [instance],
   );
   const dirty = snapshot !== initial;
@@ -87,7 +97,7 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
     setSaving(true);
     setErrors([]);
     try {
-      await api.updateBlock(instance.id, { name, structural_variant: variant, theme, config });
+      await api.updateBlock(instance.id, { name, structural_variant: variant, theme, config, element_styles: elementStyles });
       setSavedAt(new Date().toLocaleTimeString());
       router.refresh();
     } catch (e) {
@@ -113,6 +123,7 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
         structural_variant: variant,
         theme,
         config,
+        element_styles: elementStyles,
         status: next ? "active" : "inactive",
       });
       router.refresh();
@@ -158,10 +169,11 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
 
       <div className="grid flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[440px_1fr]">
         <div className="overflow-auto border-r p-5">
-          <Tabs defaultValue={initialTab}>
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsList className="w-full">
               <TabsTrigger value="contenido" className="flex-1">Contenido</TabsTrigger>
               <TabsTrigger value="estilo" className="flex-1">Estilo</TabsTrigger>
+              {hasElements && <TabsTrigger value="elementos" className="flex-1">Elementos</TabsTrigger>}
               <TabsTrigger value="ubicacion" className="flex-1">Ubicación</TabsTrigger>
             </TabsList>
             <TabsContent value="contenido">
@@ -177,6 +189,17 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
                 onVariantChange={handleVariantChange}
               />
             </TabsContent>
+            {hasElements && (
+              <TabsContent value="elementos">
+                <ElementInspector
+                  elements={editableElements}
+                  elementStyles={elementStyles}
+                  selected={selectedAtomId}
+                  onSelect={setSelectedAtomId}
+                  onChange={setElementStyles}
+                />
+              </TabsContent>
+            )}
             <TabsContent value="ubicacion">
               <PlacementEditor
                 blockId={instance.id}
@@ -190,13 +213,16 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
 
         <div className="flex flex-1 flex-col overflow-auto bg-[var(--muted)] p-6">
           <div className="mx-auto w-full max-w-[1280px]">
-            {["content-modal", "style-reel"].includes(instance.definitionKey) ? (
+            {useLivePreview ? (
               <RuntimePreview
                 instanceId={instance.id}
                 definitionKey={instance.definitionKey}
                 variant={variant}
                 theme={theme}
                 config={config}
+                elementStyles={elementStyles}
+                selectedAtomId={selectedAtomId}
+                onSelectElement={hasElements ? (id) => { setSelectedAtomId(id); setActiveTab("elementos"); } : undefined}
                 placementAnchor={pdpPlacement?.anchor}
                 placementId={pdpPlacement?.id}
                 placementPriority={pdpPlacement?.priority}
@@ -211,7 +237,7 @@ export function BlockEditor({ instance, catalog }: { instance: EditorInstance; c
             )}
           </div>
           <p className="mx-auto mt-4 max-w-lg text-center text-xs text-[var(--muted-foreground)]">
-            {["content-modal", "style-reel"].includes(instance.definitionKey)
+            {useLivePreview
               ? "Vista previa interactiva con el runtime real · los eventos no se registran."
               : "Vista previa estática · los eventos no se registran."}
           </p>
