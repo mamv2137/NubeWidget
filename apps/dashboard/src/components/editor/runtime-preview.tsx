@@ -64,6 +64,7 @@ function toRenderable(
     theme,
     config,
     priority,
+    render_mode: "inline",
     ...(anchor ? { anchor } : {}),
   };
 }

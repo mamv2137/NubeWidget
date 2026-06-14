@@ -61,6 +61,13 @@ const SDK_CART_PRESETS: AnchorPreset[] = NUBE_CART_SLOTS.map((s) =>
   slotToPreset(s, s.id === DEFAULT_CART_SLOT_ID),
 );
 
+/** Slots present on every page (header/footer/main), used for site-wide `global` placements. */
+const SITEWIDE_SLOT_IDS = ["after_header", "before_footer", "before_main_content"];
+const DEFAULT_GLOBAL_SLOT_ID = "after_header";
+const SDK_GLOBAL_PRESETS: AnchorPreset[] = NUBE_PDP_SLOTS.filter((s) =>
+  SITEWIDE_SLOT_IDS.includes(s.id),
+).map((s) => slotToPreset(s, s.id === DEFAULT_GLOBAL_SLOT_ID));
+
 const LEGACY_PDP_PRESETS: AnchorPreset[] = [
   {
     id: "product-info",
@@ -160,6 +167,22 @@ export const ANCHOR_PRESETS: Record<PlacementLocation, AnchorPreset[]> = {
     ...SDK_CART_PRESETS,
     ...LEGACY_CART_PRESETS,
   ],
+  global: [
+    {
+      id: "auto",
+      label: "Automático",
+      description: "Slots presentes en todas las páginas (header/footer). Para barras/flotantes la posición la da el render mode.",
+      selector: null,
+    },
+    ...SDK_GLOBAL_PRESETS,
+    {
+      id: "main",
+      label: "Al final de <main> (legacy)",
+      description: "Último recurso site-wide.",
+      selector: "main",
+      kind: "legacy",
+    },
+  ],
 };
 
 /** Ordered fallback chain when placement anchor is null (auto). */
@@ -180,6 +203,10 @@ export const AUTO_ANCHOR_CHAINS: Record<PlacementLocation, string[]> = {
     "[data-store^='cart-']",
     ".js-cart",
     "form[action*='cart']",
+    "main",
+  ],
+  global: [
+    ...SITEWIDE_SLOT_IDS.map((id) => nubeSlotSelector(id)),
     "main",
   ],
 };
@@ -206,5 +233,7 @@ export function anchorPresetId(location: PlacementLocation, anchor: string | nul
 }
 
 export function recommendedAnchorPresetId(location: PlacementLocation): string {
-  return location === "pdp" ? slotPresetId(DEFAULT_PDP_SLOT_ID) : slotPresetId(DEFAULT_CART_SLOT_ID);
+  if (location === "pdp") return slotPresetId(DEFAULT_PDP_SLOT_ID);
+  if (location === "cart") return slotPresetId(DEFAULT_CART_SLOT_ID);
+  return "auto";
 }

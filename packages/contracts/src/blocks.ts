@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { PlacementAnchor } from "./anchors";
-import { PlacementLocation, Uuid } from "./common";
+import { PlacementLocation, RenderMode, Uuid } from "./common";
 import { StorefrontEventType } from "./events";
 import { ThemeTokens } from "./theme";
 
@@ -39,6 +39,8 @@ export const Placement = z.object({
   rules: PlacementRules,
   /** CSS selector override; null = automatic theme defaults. */
   anchor: PlacementAnchor,
+  /** how the placement is presented; `inline` defers position to the anchor/slot. */
+  render_mode: RenderMode.default("inline"),
   priority: z.number().int().default(0),
   enabled: z.boolean().default(true),
 });

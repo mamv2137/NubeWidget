@@ -58,12 +58,14 @@ Implementación en `packages/runtime/src/smart-block.ts`:
 
 ## Consecuencias
 
-**Positivas**
+### Positivas
+
 - Render robusto y predecible sobre cualquier theme.
 - Bundle liviano, sin dependencias de framework en el storefront.
 - Cada widget es independiente y componible en la misma página.
 
-**Costos aceptados**
+### Costos aceptados
+
 - **Ergonomía de desarrollo:** DOM imperativo (`el()`) en vez de JSX → más verboso.
 - **Gotchas del Shadow DOM.** Hay que tenerlos presentes:
   - Las CSS custom properties (`--nw-*`) **solo heredan a descendientes**. El overlay del modal

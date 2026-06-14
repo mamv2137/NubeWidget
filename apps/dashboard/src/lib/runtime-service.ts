@@ -1,8 +1,9 @@
-import { and, eq, schema, withStore, withSystem } from "@nube/db";
+import { and, eq, or, schema, withStore, withSystem } from "@nube/db";
 import type {
   PlacementLocation,
   PlacementRules,
   RenderableBlock,
+  RenderMode,
   RuntimeConfigResponse,
   ThemeTokens,
 } from "@nube/contracts";
@@ -53,13 +54,14 @@ export async function resolveRuntimeConfig(
       .from(schema.blockInstances)
       .where(and(eq(schema.blockInstances.storeId, store.id), eq(schema.blockInstances.status, "active")));
 
+    // `global` placements apply on every page, so include them alongside the requested location.
     const placements = await tx
       .select()
       .from(schema.placements)
       .where(
         and(
           eq(schema.placements.storeId, store.id),
-          eq(schema.placements.location, location),
+          or(eq(schema.placements.location, location), eq(schema.placements.location, "global")),
           eq(schema.placements.enabled, true),
         ),
       );
@@ -83,6 +85,7 @@ export async function resolveRuntimeConfig(
         theme: inst.theme as ThemeTokens,
         config: inst.config as Record<string, unknown>,
         priority: best.priority,
+        render_mode: (best.renderMode ?? "inline") as RenderMode,
         ...(best.anchor ? { anchor: best.anchor } : {}),
       });
     }

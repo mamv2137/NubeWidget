@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { PlacementAnchor } from "./anchors";
 import { BlockInstanceStatus, BlockKey, PlacementRules } from "./blocks";
-import { PlacementLocation } from "./common";
+import { PlacementLocation, RenderMode } from "./common";
 import { ThemeTokens } from "./theme";
 import { StorefrontEventType } from "./events";
 import { RecipeKey } from "./recipes";
@@ -35,6 +35,7 @@ export const UpsertPlacementInput = z.object({
   location: PlacementLocation,
   rules: PlacementRules,
   anchor: PlacementAnchor,
+  render_mode: RenderMode.default("inline"),
   priority: z.number().int().default(0),
   enabled: z.boolean().default(true),
 });
@@ -42,6 +43,7 @@ export type UpsertPlacementInput = z.infer<typeof UpsertPlacementInput>;
 
 export const UpdatePlacementInput = z.object({
   anchor: PlacementAnchor,
+  render_mode: RenderMode.optional(),
   priority: z.number().int().optional(),
   enabled: z.boolean().optional(),
 });

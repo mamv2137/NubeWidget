@@ -112,9 +112,10 @@ export interface RunDTO {
 
 export interface PlacementDTO {
   id: string;
-  location: "pdp" | "cart";
+  location: "pdp" | "cart" | "global";
   rules: { match: "all" | "any"; conditions: { type: string; op: string; values: string[] }[] };
   anchor: string | null;
+  renderMode: "inline" | "sticky" | "floating" | "overlay";
   priority: number;
   enabled: boolean;
 }

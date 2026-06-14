@@ -106,8 +106,12 @@ El cross-sell cambia su recomendación según qué bloques/productos miró el vi
 ## Plan de specs por etapas (propuesto)
 Cada etapa = un OpenSpec change independiente y deployable:
 
-- **Etapa A — `add-render-modes`** (capability): `placement.location=global` + `render_mode`
-  (bar/floating/overlay) en runtime. Desbloquea T2. *(mayor ROI)*
+- **Etapa A — `add-render-modes`** ✅ **implementada** (`openspec/changes/add-render-modes/`):
+  `placement.location=global` + `render_mode` (inline/sticky/floating/overlay) en runtime, editor
+  con picker de modo + slot gateado, y Smart Nudge (floating) / content-modal (overlay) migrados al
+  mecanismo genérico. **Alcance reducido tras los slots SDK** — ver "Ajuste: render_mode con slots
+  SDK" abajo. Pendiente follow-up: a11y del overlay (focus trap + scroll-lock) y barras sticky por
+  borde (hoy MVP: una sola arriba, las demás degradan a inline).
 - **Etapa B — `add-content-blocks`** (T1): faq, size-chart, tabs, media-text, rich-text, steps,
   media-slider, before-after, comparison-table, payment-badges, shipping-info, alert-message,
   countdown, image-tags, contact-box (variante lead-capture).
@@ -128,3 +132,51 @@ Cada etapa = un OpenSpec change independiente y deployable:
   de cupones/descuentos). En D el nudge muestra un código configurado; la emisión dinámica llega en E.
 - **Reseñas (Etapa F):** **diferida a fase 2**.
 - Primer change creado y validado: `openspec/changes/add-smart-nudge/`.
+
+## Ajuste: render_mode con slots SDK (2026-06-13)
+
+Se integraron los **slots oficiales de Nube SDK** como anchors (`data-nubesdk-slot=…`):
+`packages/contracts/src/nube-slots.ts` (catálogo de slots PDP/cart), `contracts/src/anchors.ts`
+(`ANCHOR_PRESETS` para el editor + `AUTO_ANCHOR_CHAINS` con slots primero, legacy último), y
+`runtime/src/anchors.ts` (resuelve la cadena y monta *dentro* del slot con `append`). Esto **cambia
+el alcance de `render_mode`**: los slots ya resuelven el problema difícil (el posicionamiento
+**inline** fino), así que `render_mode` solo se ocupa de lo que el slot **no** puede expresar.
+
+**Qué resuelven los slots (ya hecho, NO es render_mode):**
+- Posición inline fina en la PDP (17 slots: después de descripción, precio, nombre, add-to-cart,
+  medios de pago, envío, header, footer…) y en el carrito (6 slots).
+- **Barra estática** full-width = widget inline en `after_header` / `before_footer`. No necesita modo.
+- **Panel lateral** = widget inline en `drawer_left` / `drawer_right` (el theme provee el drawer).
+
+**Qué sigue necesitando `render_mode` (Etapa A, alcance recortado):**
+| modo | qué agrega el runtime | anchor/slot |
+|---|---|---|
+| `inline` *(default)* | nada: monta en el slot elegido, en flujo | **lo elige el slot picker** |
+| `sticky` | barra fija pinned (top/bottom) con `position:sticky/fixed` | irrelevante (attach a `body`) |
+| `floating` | contenedor fijo en esquina (burbuja/botón) | irrelevante (attach a `body`) |
+| `overlay` | scrim + diálogo centrado (portal); el **trigger** sí va inline en el slot | trigger usa el slot; el modal flota |
+
+**Reglas de montaje:**
+- `inline` → `resolveAnchor` + `insertAt` actuales (slot append / legacy after). Sin cambios.
+- `sticky` / `floating` → el runtime crea el wrapper posicionado y lo **adjunta a `document.body`**
+  (no al slot) para esquivar el gotcha de `position:fixed` bajo ancestros con `transform` (ver ADR
+  0001). El slot/anchor se ignora para la posición visual.
+- `overlay` → el runtime monta un **wrapper-portal que lleva las CSS vars del tema** (`--nw-*`) y el
+  scrim; generaliza el fix puntual de `content-modal`. El trigger se renderiza inline en el slot.
+
+**Migración de los widgets existentes (parte de Etapa A):**
+- **Smart Nudge** (hoy `:host{position:fixed}` autocontenido) → `render_mode=floating`; el runtime
+  posiciona, el widget solo dibuja contenido.
+- **content-modal** (hoy overlay propio dentro de `nw-root`) → `render_mode=overlay`; el
+  wrapper-portal del runtime lleva las vars y el scrim. El trigger queda inline en el slot.
+- **bundle / trust / lead-capture** → `render_mode=inline` (default) + slot del picker. Sin cambios
+  de comportamiento.
+
+**Impacto en Etapas B/C:** la mayoría de "barras" de la Etapa C que eran estáticas pasan a ser
+**contenido inline en slot** (Etapa B), no modos nuevos. La Etapa C real se reduce a lo que requiere
+posición fija: `sticky` bar y `floating` (whatsapp/video). `action-bar` con add-to-cart real sigue
+en fase 2 (cart API/NubeSDK).
+
+**Contrato:** `render_mode` es un campo por placement, hermano de `anchor`: agregar a
+`placements.render_mode` (schema), `Placement`, `UpsertPlacementInput` y `RenderableBlock`
+(default `inline`, retrocompatible).

@@ -10,10 +10,11 @@ interface Config {
 }
 
 /**
- * Smart Nudge: mounts hidden as a fixed corner toast and reveals itself when the configured
- * client-side intent trigger fires (exit intent / scroll depth). Revealed at most once per
- * session (sessionStorage). `block_viewed` is emitted by the host's visibility observer when
- * it becomes visible; the CTA emits `block_clicked` and reveals the coupon.
+ * Smart Nudge: stays hidden and reveals itself when the configured client-side intent trigger
+ * fires (exit intent / scroll depth), at most once per session (sessionStorage). WHERE it appears
+ * is owned by the placement's `render_mode` (typically `floating` for a corner toast); this widget
+ * only controls visibility, not positioning. `block_viewed` is emitted by the host visibility
+ * observer; the CTA emits `block_clicked` and reveals the coupon.
  */
 export const renderSmartNudge: RenderFn = (root: HTMLElement, block: RenderableBlock, emit: BlockEmit) => {
   const cfg = block.config as Config;
@@ -27,10 +28,9 @@ export const renderSmartNudge: RenderFn = (root: HTMLElement, block: RenderableB
     /* sessionStorage unavailable — proceed without dedupe */
   }
 
-  // Fixed corner toast, hidden until revealed.
+  // Hidden until revealed. Positioning (corner/inline) comes from the host's render_mode.
   const style = document.createElement("style");
-  style.textContent =
-    ":host{position:fixed;right:16px;bottom:16px;max-width:340px;z-index:2147483000;display:none}:host(.nw-shown){display:block}";
+  style.textContent = ":host{display:none}:host(.nw-shown){display:block}";
   shadow.appendChild(style);
 
   const dismiss = el("button", { class: "nw-nudge-x", text: "×", attrs: { type: "button", "aria-label": "Cerrar" } });

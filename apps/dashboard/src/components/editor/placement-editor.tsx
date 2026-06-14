@@ -10,8 +10,22 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api, ClientApiError, type PlacementDTO } from "@/lib/client";
 
-const LOCATION_LABEL: Record<PlacementLocation, string> = { pdp: "Página de producto (PDP)", cart: "Carrito" };
+const LOCATION_LABEL: Record<PlacementLocation, string> = {
+  pdp: "Página de producto (PDP)",
+  cart: "Carrito",
+  global: "Todo el sitio (global)",
+};
 const COND_LABEL: Record<string, string> = { product: "Producto", category: "Categoría", tag: "Tag" };
+
+type RenderMode = "inline" | "sticky" | "floating" | "overlay";
+const RENDER_MODES: { value: RenderMode; label: string; hint: string }[] = [
+  { value: "inline", label: "Inline (en el flujo)", hint: "Se inserta en la posición elegida del theme." },
+  { value: "sticky", label: "Barra fija", hint: "Barra ancho completo fija arriba. La posición la da el modo, no el slot." },
+  { value: "floating", label: "Flotante (esquina)", hint: "Botón/burbuja fija en una esquina. La posición la da el modo." },
+  { value: "overlay", label: "Modal (overlay)", hint: "Un botón abre un modal; el botón usa la posición elegida." },
+];
+/** Whether the anchor/slot picker affects positioning for a given mode. */
+const anchorApplies = (mode: RenderMode) => mode === "inline" || mode === "overlay";
 
 function resolveAnchorValue(presetId: string, customSelector: string, location: PlacementLocation): string | null {
   if (presetId === "custom") {
@@ -109,6 +123,7 @@ export function PlacementEditor({
   const [values, setValues] = useState("");
   const [anchorPreset, setAnchorPreset] = useState(() => recommendedAnchorPresetId(supportedPlacements[0] ?? "pdp"));
   const [customAnchor, setCustomAnchor] = useState("");
+  const [renderMode, setRenderMode] = useState<RenderMode>("inline");
   const [adding, setAdding] = useState(false);
   const [savingAnchorId, setSavingAnchorId] = useState<string | null>(null);
 
@@ -143,11 +158,12 @@ export function PlacementEditor({
         condType === "all"
           ? []
           : [{ type: condType, op: "in" as const, values: values.split(",").map((v) => v.trim()).filter(Boolean) }];
-      const anchor = resolveAnchorValue(anchorPreset, customAnchor, location);
+      const anchor = anchorApplies(renderMode) ? resolveAnchorValue(anchorPreset, customAnchor, location) : null;
       const created = await api.createPlacement(blockId, {
         location,
         rules: { match: "all", conditions },
         anchor,
+        render_mode: renderMode,
         priority: 0,
         enabled: true,
       });
@@ -156,6 +172,7 @@ export function PlacementEditor({
       setCondType("all");
       setAnchorPreset(recommendedAnchorPresetId(location));
       setCustomAnchor("");
+      setRenderMode("inline");
     } catch (e) {
       setError(e instanceof ClientApiError ? e.message : "No se pudo agregar la ubicación");
     } finally {
@@ -166,6 +183,17 @@ export function PlacementEditor({
   async function remove(id: string) {
     await api.deletePlacement(id).catch(() => undefined);
     setPlacements((p) => p.filter((x) => x.id !== id));
+  }
+
+  async function changeMode(placement: PlacementDTO, mode: RenderMode) {
+    setError(null);
+    setPlacements((list) => list.map((p) => (p.id === placement.id ? { ...p, renderMode: mode } : p)));
+    try {
+      await api.updatePlacement(placement.id, { render_mode: mode });
+    } catch (e) {
+      setPlacements((list) => list.map((p) => (p.id === placement.id ? { ...p, renderMode: placement.renderMode } : p)));
+      setError(e instanceof ClientApiError ? e.message : "No se pudo actualizar el modo");
+    }
   }
 
   async function changeAnchor(placement: PlacementDTO, presetId: string, custom: string) {
@@ -208,6 +236,7 @@ export function PlacementEditor({
             saving={savingAnchorId === p.id}
             onRemove={() => remove(p.id)}
             onAnchorChange={(presetId, custom) => changeAnchor(p, presetId, custom)}
+            onModeChange={(mode) => changeMode(p, mode)}
           />
         ))}
       </div>
@@ -218,7 +247,7 @@ export function PlacementEditor({
           <Select value={location} onValueChange={(v) => { const loc = v as PlacementLocation; setLocation(loc); setAnchorPreset(recommendedAnchorPresetId(loc)); setCustomAnchor(""); }}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
-              {supportedPlacements.map((l) => (
+              {(supportedPlacements.includes("global") ? supportedPlacements : [...supportedPlacements, "global" as const]).map((l) => (
                 <SelectItem key={l} value={l}>{LOCATION_LABEL[l]}</SelectItem>
               ))}
             </SelectContent>
@@ -237,15 +266,33 @@ export function PlacementEditor({
           <Input placeholder="IDs/valores separados por coma" value={values} onChange={(e) => setValues(e.target.value)} />
         )}
         <div>
-          <Label className="mb-2 block text-xs text-[var(--muted-foreground)]">Posición en la página</Label>
-          <AnchorPicker
-            location={location}
-            presetId={anchorPreset}
-            customSelector={customAnchor}
-            onPresetChange={setAnchorPreset}
-            onCustomChange={setCustomAnchor}
-          />
+          <Label className="mb-2 block text-xs text-[var(--muted-foreground)]">Cómo se muestra</Label>
+          <Select value={renderMode} onValueChange={(v) => setRenderMode(v as RenderMode)}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {RENDER_MODES.map((m) => (
+                <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="mt-1 text-xs text-[var(--muted-foreground)]">{RENDER_MODES.find((m) => m.value === renderMode)?.hint}</p>
         </div>
+        {anchorApplies(renderMode) ? (
+          <div>
+            <Label className="mb-2 block text-xs text-[var(--muted-foreground)]">
+              {renderMode === "overlay" ? "Posición del botón" : "Posición en la página"}
+            </Label>
+            <AnchorPicker
+              location={location}
+              presetId={anchorPreset}
+              customSelector={customAnchor}
+              onPresetChange={setAnchorPreset}
+              onCustomChange={setCustomAnchor}
+            />
+          </div>
+        ) : (
+          <p className="text-xs text-[var(--muted-foreground)]">La posición la define el modo «{RENDER_MODES.find((m) => m.value === renderMode)?.label}» — no aplica un slot.</p>
+        )}
         <Button size="sm" onClick={add} disabled={adding}>
           {adding ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />} Agregar
         </Button>
@@ -259,12 +306,15 @@ function PlacementRow({
   saving,
   onRemove,
   onAnchorChange,
+  onModeChange,
 }: {
   placement: PlacementDTO;
   saving: boolean;
   onRemove: () => void;
   onAnchorChange: (presetId: string, custom: string) => void;
+  onModeChange: (mode: RenderMode) => void;
 }) {
+  const mode = (placement.renderMode ?? "inline") as RenderMode;
   const initialPreset = anchorPresetId(placement.location, placement.anchor);
   const [presetId, setPresetId] = useState(initialPreset);
   const [custom, setCustom] = useState(initialPreset === "custom" ? (placement.anchor ?? "") : "");
@@ -289,7 +339,10 @@ function PlacementRow({
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="secondary">{LOCATION_LABEL[placement.location]}</Badge>
-          <Badge variant="outline">{anchorPresetLabel(placement.location, placement.anchor)}</Badge>
+          <Badge variant="outline">{RENDER_MODES.find((m) => m.value === mode)?.label ?? mode}</Badge>
+          {anchorApplies(mode) && (
+            <Badge variant="outline">{anchorPresetLabel(placement.location, placement.anchor)}</Badge>
+          )}
           <span className="text-xs text-[var(--muted-foreground)]">
             {placement.rules.conditions.length === 0
               ? "Todas las páginas"
@@ -300,19 +353,33 @@ function PlacementRow({
           <Trash2 className="size-4" />
         </Button>
       </div>
-      <div className="relative">
+      <div className="relative space-y-2">
         {saving && <Loader2 className="absolute right-0 top-2 size-4 animate-spin text-[var(--muted-foreground)]" />}
-        <AnchorPicker
-          location={placement.location}
-          presetId={presetId}
-          customSelector={custom}
-          onPresetChange={handlePresetChange}
-          onCustomChange={(v) => { setCustom(v); }}
-        />
-        {presetId === "custom" && (
-          <Button variant="outline" size="sm" className="mt-2" onClick={handleCustomBlur}>
-            Aplicar selector
-          </Button>
+        <Select value={mode} onValueChange={(v) => onModeChange(v as RenderMode)}>
+          <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {RENDER_MODES.map((m) => (
+              <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {anchorApplies(mode) ? (
+          <>
+            <AnchorPicker
+              location={placement.location}
+              presetId={presetId}
+              customSelector={custom}
+              onPresetChange={handlePresetChange}
+              onCustomChange={(v) => { setCustom(v); }}
+            />
+            {presetId === "custom" && (
+              <Button variant="outline" size="sm" className="mt-2" onClick={handleCustomBlur}>
+                Aplicar selector
+              </Button>
+            )}
+          </>
+        ) : (
+          <p className="text-xs text-[var(--muted-foreground)]">La posición la define el modo — no aplica un slot.</p>
         )}
       </div>
     </div>

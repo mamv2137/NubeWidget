@@ -149,7 +149,8 @@ export async function createPlacement(
     const instance = await loadInstance(tx, storeId, blockInstanceId);
     if (!instance) throw notFound("Bloque no encontrado");
     const def = getDefinition(instance.definitionKey);
-    if (def && !def.supportedPlacements.includes(input.location)) {
+    // `global` is a cross-cutting presentation location, not gated by a block's content placements.
+    if (def && input.location !== "global" && !def.supportedPlacements.includes(input.location)) {
       throw unprocessable(`Este bloque no soporta la ubicación: ${input.location}`);
     }
     const rows = await tx
@@ -160,6 +161,7 @@ export async function createPlacement(
         location: input.location,
         rules: input.rules,
         anchor: input.anchor ?? null,
+        renderMode: input.render_mode,
         priority: input.priority,
         enabled: input.enabled,
       })
@@ -178,6 +180,7 @@ export async function updatePlacement(
       .update(schema.placements)
       .set({
         ...(input.anchor !== undefined ? { anchor: input.anchor ?? null } : {}),
+        ...(input.render_mode !== undefined ? { renderMode: input.render_mode } : {}),
         ...(input.priority !== undefined ? { priority: input.priority } : {}),
         ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
       })

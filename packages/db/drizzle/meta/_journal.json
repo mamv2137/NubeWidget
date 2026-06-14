@@ -15,6 +15,13 @@
       "when": 1781030090000,
       "tag": "0002_placement_anchor",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1781323065376,
+      "tag": "0003_true_thundra",
+      "breakpoints": true
     }
   ]
 }

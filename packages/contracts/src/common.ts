@@ -14,9 +14,20 @@ export const TiendanubeStoreId = z.string().min(1);
 /** Our tenant id is the internal store row id (uuid). */
 export const StoreId = Uuid;
 
-/** Placement locations supported in the MVP. */
-export const PlacementLocation = z.enum(["pdp", "cart"]);
+/** Placement locations. `global` applies site-wide (every storefront page). */
+export const PlacementLocation = z.enum(["pdp", "cart", "global"]);
 export type PlacementLocation = z.infer<typeof PlacementLocation>;
+
+/**
+ * How a placement is presented on the storefront, decoupled from the block's content:
+ * - `inline`   — mounts at the resolved anchor/slot, in document flow (default; today's behavior).
+ * - `sticky`   — pinned full-width bar (top/bottom), attached to the document body.
+ * - `floating` — fixed corner container (bubble/button), attached to the document body.
+ * - `overlay`  — inline trigger + themed portal (scrim + dialog).
+ * The runtime owns the positioning for non-inline modes (see render-modes capability).
+ */
+export const RenderMode = z.enum(["inline", "sticky", "floating", "overlay"]);
+export type RenderMode = z.infer<typeof RenderMode>;
 
 /** ISO-8601 timestamp string. */
 export const IsoTimestamp = z.string().datetime();

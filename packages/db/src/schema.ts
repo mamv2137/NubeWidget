@@ -38,7 +38,7 @@ import type {
 export const storeStatus = pgEnum("store_status", ["active", "suspended", "uninstalled"]);
 export const planKey = pgEnum("plan_key", ["free", "starter", "growth"]);
 export const blockInstanceStatus = pgEnum("block_instance_status", ["active", "inactive"]);
-export const placementLocation = pgEnum("placement_location", ["pdp", "cart"]);
+export const placementLocation = pgEnum("placement_location", ["pdp", "cart", "global"]);
 export const storefrontEventType = pgEnum("storefront_event_type", [
   "block_viewed",
   "block_clicked",
@@ -158,6 +158,8 @@ export const placements = pgTable(
     rules: jsonb("rules").$type<PlacementRules>().notNull(),
     /** CSS selector override; null = automatic theme defaults. */
     anchor: text("anchor"),
+    /** presentation mode; `inline` defers position to the anchor/slot. */
+    renderMode: text("render_mode").notNull().default("inline"),
     priority: integer("priority").notNull().default(0),
     enabled: boolean("enabled").notNull().default(true),
   },

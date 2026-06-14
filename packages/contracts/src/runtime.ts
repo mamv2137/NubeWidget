@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BlockInstance, BlockKey } from "./blocks";
-import { PlacementLocation, StoreId, TiendanubeStoreId } from "./common";
+import { PlacementLocation, RenderMode, StoreId, TiendanubeStoreId } from "./common";
 import { ThemeTokens } from "./theme";
 
 /**
@@ -30,6 +30,8 @@ export const RenderableBlock = z.object({
   config: z.record(z.string(), z.unknown()),
   /** optional CSS selector for the placement anchor; runtime falls back to defaults. */
   anchor: z.string().optional(),
+  /** how the runtime presents the block; defaults to inline (today's behavior). */
+  render_mode: RenderMode.default("inline"),
   priority: z.number().int(),
 });
 export type RenderableBlock = z.infer<typeof RenderableBlock>;
