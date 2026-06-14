@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { GripVertical, Loader2, Maximize2, Minimize2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Loader2, Maximize2, Minimize2 } from "lucide-react";
 import { ANCHOR_PRESETS, anchorPresetId, anchorPresetLabel, type PlacementLocation } from "@nube/contracts";
 import type { RenderableBlock, ThemeTokens } from "@nube/contracts";
 import { Button } from "@/components/ui/button";
@@ -46,7 +46,6 @@ const VIEWPORTS: { w: PreviewViewport; label: string }[] = [
 
 const ISOLATED_ANCHOR = "#nw-isolated-anchor";
 const PDP_ANCHOR_PRESETS = ANCHOR_PRESETS.pdp.filter((p) => p.kind === "sdk" && p.selector);
-const DRAG_BLOCK = "application/x-nw-block-id";
 
 function toRenderable(
   id: string,
@@ -92,20 +91,9 @@ function defaultOrderIds(blocks: ContextBlock[], primaryId: string): string[] {
   return all.sort((a, b) => b.priority - a.priority).map((b) => b.id);
 }
 
-function readDragId(e: React.DragEvent): string {
-  return e.dataTransfer.getData(DRAG_BLOCK) || e.dataTransfer.getData("text/plain");
-}
-
-function writeDragId(e: React.DragEvent, id: string) {
-  e.dataTransfer.setData(DRAG_BLOCK, id);
-  e.dataTransfer.setData("text/plain", id);
-  e.dataTransfer.effectAllowed = "move";
-}
-
 export function RuntimePreview(props: RuntimePreviewProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const readyRef = useRef(false);
-  const dragSourceRef = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [canvasMode, setCanvasMode] = useState<PreviewCanvasMode>("isolated");
   const [viewport, setViewport] = useState<PreviewViewport>(375);
@@ -114,8 +102,6 @@ export function RuntimePreview(props: RuntimePreviewProps) {
   const [enabledIds, setEnabledIds] = useState<Set<string>>(new Set());
   const [fullscreen, setFullscreen] = useState(false);
   const [orderIds, setOrderIds] = useState<string[]>([]);
-  const [dragOverId, setDragOverId] = useState<string | null>(null);
-  const [anchorDropHover, setAnchorDropHover] = useState<string | null>(null);
   const [savingAnchor, setSavingAnchor] = useState(false);
   const [savingOrder, setSavingOrder] = useState(false);
 
@@ -285,7 +271,6 @@ export function RuntimePreview(props: RuntimePreviewProps) {
       props.onPlacementsRefresh?.();
     } finally {
       setSavingAnchor(false);
-      setAnchorDropHover(null);
     }
   }
 
@@ -312,14 +297,17 @@ export function RuntimePreview(props: RuntimePreviewProps) {
     }
   }
 
-  function handleReorderDrop(sourceId: string, targetId: string) {
-    if (!sourceId || sourceId === targetId) return;
+  /** Move a block one step within the visible order (reuses persistOrder, keeps hidden siblings). */
+  function move(id: string, dir: -1 | 1) {
+    const visible = effectiveOrder.filter((x) => x === props.instanceId || enabledIds.has(x));
+    const target = visible[visible.indexOf(id) + dir];
+    if (target === undefined) return;
     const next = [...effectiveOrder];
-    const from = next.indexOf(sourceId);
-    const to = next.indexOf(targetId);
+    const from = next.indexOf(id);
+    const to = next.indexOf(target);
     if (from === -1 || to === -1) return;
     next.splice(from, 1);
-    next.splice(to, 0, sourceId);
+    next.splice(to, 0, id);
     void persistOrder(next);
   }
 
@@ -394,62 +382,26 @@ export function RuntimePreview(props: RuntimePreviewProps) {
         <div className="rounded-lg border bg-white p-3">
           <div className="mb-2 flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-[var(--muted-foreground)]">
-              Posición · clic o arrastrá el bloque a una zona
+              Posición · clic en una zona
             </p>
             {savingAnchor && <Loader2 className="size-3.5 animate-spin text-[var(--muted-foreground)]" />}
           </div>
 
-          {props.placementId && (
-            <div
-              draggable
-              onDragStart={(e) => {
-                writeDragId(e, props.instanceId);
-                dragSourceRef.current = props.instanceId;
-              }}
-              onDragEnd={() => {
-                dragSourceRef.current = null;
-              }}
-              className="mb-3 flex cursor-grab items-center gap-2 rounded-md border border-dashed border-[var(--primary)] bg-[var(--accent)]/40 px-2.5 py-2 text-xs active:cursor-grabbing"
-            >
-              <GripVertical className="size-3.5 shrink-0" />
-              <span className="font-medium">Este bloque</span>
-              <span className="text-[var(--muted-foreground)]">→ soltá sobre una zona</span>
-            </div>
-          )}
-
           <div className="flex flex-wrap gap-2">
             {PDP_ANCHOR_PRESETS.map((preset) => (
-              <div
+              <button
                 key={preset.id}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") void assignAnchor(preset.selector);
-                }}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = "move";
-                  setAnchorDropHover(preset.id);
-                }}
-                onDragLeave={() => setAnchorDropHover(null)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  const blockId = readDragId(e);
-                  if (blockId && blockId !== props.instanceId) return;
-                  void assignAnchor(preset.selector);
-                  dragSourceRef.current = null;
-                }}
+                type="button"
                 onClick={() => void assignAnchor(preset.selector)}
+                disabled={!props.placementId}
                 className={cn(
                   "cursor-pointer rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors select-none",
                   activeAnchorPreset === preset.id && "border-[var(--primary)] bg-[var(--accent)]",
-                  anchorDropHover === preset.id && "ring-2 ring-[var(--primary)]",
                   !props.placementId && "pointer-events-none opacity-50",
                 )}
               >
                 <span className="font-medium">{preset.label}</span>
-              </div>
+              </button>
             ))}
           </div>
           {!props.placementId && (
@@ -468,54 +420,47 @@ export function RuntimePreview(props: RuntimePreviewProps) {
           <div className="rounded-lg border bg-white p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <p className="text-xs font-medium text-[var(--muted-foreground)]">
-                Orden · arrastrá por el ícono (arriba = más cerca del ancla)
+                Orden · usá ↑/↓ (arriba = más cerca del ancla)
               </p>
               {savingOrder && <Loader2 className="size-3.5 animate-spin text-[var(--muted-foreground)]" />}
             </div>
             <ul className="space-y-1">
-              {orderedVisible.map((id) => {
+              {orderedVisible.map((id, idx) => {
                 const isPrimary = id === props.instanceId;
                 const block = isPrimary ? null : blockById.get(id);
                 const label = isPrimary ? "Este bloque" : (block?.name ?? id);
                 return (
                   <li
                     key={id}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      e.dataTransfer.dropEffect = "move";
-                      setDragOverId(id);
-                    }}
-                    onDragLeave={() => setDragOverId(null)}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      const sourceId = readDragId(e) || dragSourceRef.current;
-                      if (!sourceId) return;
-                      handleReorderDrop(sourceId, id);
-                      dragSourceRef.current = null;
-                      setDragOverId(null);
-                    }}
                     className={cn(
                       "flex items-center gap-2 rounded-md border bg-[var(--muted)]/30 px-2 py-1.5 text-xs",
                       isPrimary && "border-[var(--primary)] bg-[var(--accent)]/50",
-                      dragOverId === id && "ring-2 ring-[var(--primary)]",
                     )}
                   >
-                    <span
-                      draggable
-                      onDragStart={(e) => {
-                        writeDragId(e, id);
-                        dragSourceRef.current = id;
-                        e.stopPropagation();
-                      }}
-                      onDragEnd={() => {
-                        dragSourceRef.current = null;
-                        setDragOverId(null);
-                      }}
-                      className="flex cursor-grab touch-none items-center active:cursor-grabbing"
-                    >
-                      <GripVertical className="size-4 shrink-0 text-[var(--muted-foreground)]" />
-                    </span>
+                    <div className="flex shrink-0 items-center">
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="size-6"
+                        aria-label="Subir"
+                        disabled={idx === 0 || savingOrder}
+                        onClick={() => move(id, -1)}
+                      >
+                        <ArrowUp className="size-3.5" />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="size-6"
+                        aria-label="Bajar"
+                        disabled={idx === orderedVisible.length - 1 || savingOrder}
+                        onClick={() => move(id, 1)}
+                      >
+                        <ArrowDown className="size-3.5" />
+                      </Button>
+                    </div>
                     <span className="truncate">{label}</span>
                     {isPrimary && (
                       <span className="ml-auto shrink-0 text-[10px] text-[var(--muted-foreground)]">editando</span>
