@@ -1,6 +1,8 @@
+import type { ElementStyles } from "@nube/contracts";
 import { MODAL_PORTAL_CSS } from "../css";
 import { modalAnimationCss, themeVarsFromElement, varsToCssText } from "../theme";
 import { el } from "./dom";
+import { atom } from "../atoms";
 
 /**
  * Reusable overlay portal for `render_mode: overlay` widgets. Renders a trigger button inline at
@@ -30,6 +32,8 @@ export interface OverlayOptions {
   intro?: string;
   overlayOpacity?: number;
   modalAnimation?: string;
+  /** per-element overrides for the trigger / modal title atoms. */
+  overrides?: ElementStyles;
   /** called when the overlay opens (e.g. to emit block_clicked). */
   onOpen?: () => void;
 }
@@ -50,16 +54,18 @@ export function createOverlayPortal(root: HTMLElement, opts: OverlayOptions): Ov
   root.style.boxShadow = "none";
   root.style.padding = "0";
 
-  const trigger = el("button", {
+  const trigger = atom("button", {
+    atomId: "trigger",
     class: "nw-cta",
     text: opts.triggerText,
     attrs: { type: "button" },
+    overrides: opts.overrides,
   }) as HTMLButtonElement;
   root.append(trigger);
 
   const closeBtn = el("button", { class: "nw-nudge-x", text: "×", attrs: { type: "button", "aria-label": "Cerrar" } });
   const header = el("div", { class: "nw-row nw-between" }, [
-    el("strong", { class: "nw-title", text: opts.modalTitle ?? opts.triggerText }),
+    atom("strong", { atomId: "modalTitle", class: "nw-title", text: opts.modalTitle ?? opts.triggerText, overrides: opts.overrides }),
     closeBtn,
   ]);
 

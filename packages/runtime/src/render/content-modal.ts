@@ -71,6 +71,7 @@ export const renderContentModal: RenderFn = (root: HTMLElement, block: Renderabl
     intro: cfg.intro,
     overlayOpacity: cfg.overlayOpacity,
     modalAnimation: cfg.modalAnimation,
+    overrides: block.element_styles,
     onOpen: () => emit("block_clicked", { action: "open_modal" }),
   });
 

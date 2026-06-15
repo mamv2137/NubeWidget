@@ -118,6 +118,10 @@ export const contentModal: BlockDefinition<ContentModalConfig> = {
     { value: "rich", label: "Contenido (texto)" },
     { value: "table", label: "Tabla" },
   ],
+  editableElements: [
+    { id: "trigger", label: "Botón" },
+    { id: "modalTitle", label: "Título del modal" },
+  ],
   emittedEvents: ["block_viewed", "block_clicked"],
   presets: [
     {

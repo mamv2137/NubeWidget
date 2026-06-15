@@ -40,6 +40,11 @@ export const leadCapture: BlockDefinition<LeadCaptureConfig> = {
     { value: "inline", label: "En línea" },
     { value: "card", label: "Tarjeta" },
   ],
+  editableElements: [
+    { id: "title", label: "Título" },
+    { id: "description", label: "Descripción" },
+    { id: "cta", label: "Botón" },
+  ],
   emittedEvents: ["block_viewed", "block_clicked", "block_submitted"],
   presets: [
     {
