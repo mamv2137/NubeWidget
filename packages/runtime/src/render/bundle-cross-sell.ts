@@ -1,49 +1,130 @@
 import type { RenderableBlock } from "@nube/contracts";
-import { type BlockEmit, type RenderFn } from "./dom";
+import { el, type BlockEmit, type RenderFn } from "./dom";
 import { atom, nwBadge, nwButton } from "../atoms";
 
 interface Product {
   id: string;
   title?: string;
+  image?: string;
+  price?: string;
+  oldPrice?: string;
+  variants?: string[];
+  inStock?: boolean;
 }
 interface Config {
+  eyebrow?: string;
   title?: string;
   ctaText?: string;
   discountLabel?: string;
   products?: Product[];
 }
 
+const SVG = {
+  plus: '<svg class="ic-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  check: '<svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7 9 18l-5-5"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+};
+
+/** A product thumbnail; falls back to a tinted placeholder when no image is set. */
+function thumb(p: Product): HTMLElement {
+  const box = el("div", { class: "nw-bundle-thumb" });
+  if (p.image) box.append(el("img", { attrs: { src: p.image, alt: p.title ?? "", loading: "lazy" } }));
+  else box.classList.add("nw-bundle-thumb-empty");
+  return box;
+}
+
+/** The per-item add control: emits `block_clicked` and morphs +→spinner→✓ (toggleable). */
+function addButton(p: Product, variantSelect: HTMLSelectElement | null, emit: BlockEmit): HTMLButtonElement {
+  const btn = el("button", { class: "nw-bundle-add", attrs: { type: "button", "data-state": "idle", "aria-label": `Agregar ${p.title ?? p.id}` } });
+  btn.innerHTML = `${SVG.plus}${SVG.check}<span class="spinner" aria-hidden="true"></span>`;
+  btn.addEventListener("click", () => {
+    const state = btn.getAttribute("data-state");
+    if (state === "loading") return;
+    if (state === "added") {
+      btn.setAttribute("data-state", "idle");
+      return;
+    }
+    btn.setAttribute("data-state", "loading");
+    window.setTimeout(() => {
+      btn.setAttribute("data-state", "added");
+      btn.classList.add("pop");
+      window.setTimeout(() => btn.classList.remove("pop"), 420);
+      emit("block_clicked", { action: "add_item", product_id: p.id, variant: variantSelect?.value });
+    }, 420);
+  });
+  return btn;
+}
+
+function productRow(p: Product, emit: BlockEmit): HTMLElement {
+  const sold = p.inStock === false;
+  const item = el("div", { class: sold ? "nw-bundle-item sold" : "nw-bundle-item" });
+
+  const info = el("div", { class: "nw-bundle-info" }, [
+    el("span", { class: "nw-bundle-name", text: p.title || p.id }),
+  ]);
+
+  const mid = el("div", { class: "nw-bundle-mid" });
+  const price = el("div", { class: "nw-bundle-price" });
+  if (p.price) price.append(el("span", { class: "now", text: p.price }));
+  if (p.oldPrice) price.append(el("span", { class: "was", text: p.oldPrice }));
+  mid.append(price);
+
+  let variantSelect: HTMLSelectElement | null = null;
+  if (sold) {
+    mid.append(el("span", { class: "nw-bundle-flag", text: "Sin stock" }));
+  } else if (p.variants && p.variants.length) {
+    variantSelect = el("select", { class: "nw-bundle-variant", attrs: { "aria-label": `Variante de ${p.title ?? p.id}` } });
+    for (const v of p.variants) variantSelect.append(el("option", { text: v }));
+  }
+  if (variantSelect) mid.append(variantSelect);
+  info.append(mid);
+
+  let action: HTMLElement;
+  if (sold) {
+    action = el("button", { class: "nw-bundle-notify", attrs: { type: "button", "aria-label": "Avisarme cuando haya stock" } });
+    action.innerHTML = `${SVG.bell}<span>Avísame</span>`;
+    action.addEventListener("click", () => emit("block_clicked", { action: "notify_stock", product_id: p.id }));
+  } else {
+    action = addButton(p, variantSelect, emit);
+  }
+
+  item.append(thumb(p), info, action);
+  return item;
+}
+
 /**
- * Bundle / Cross-sell, composed from atoms. Stable atom ids (`title`, `discount`, `product-<i>`,
- * `cta`) carry per-element overrides; the CTA and badge default to the brand `accent` role (via their
- * classes / atom defaults), so they track the token cascade. Default look matches pre-migration.
+ * Bundle / Cross-sell. Two structural variants share the same markup: `full` (generous cards) and
+ * `compact` (dense rows split by hairlines) — the difference is CSS only. Editable atoms (`eyebrow`,
+ * `title`, `discount`, `cta`) carry per-element overrides; product rows are data-driven DOM.
  */
 export const renderBundleCrossSell: RenderFn = (root: HTMLElement, block: RenderableBlock, emit: BlockEmit) => {
   const cfg = block.config as Config;
   const overrides = block.element_styles ?? {};
   const products = cfg.products ?? [];
+  const compact = block.structural_variant === "compact";
 
-  const header = atom("div", { atomId: "header", class: "nw-row nw-between", overrides }, [
-    atom("strong", { atomId: "title", class: "nw-title", text: cfg.title ?? "Combo recomendado", overrides }),
-    cfg.discountLabel ? nwBadge({ atomId: "discount", text: cfg.discountLabel, overrides }) : null,
+  root.classList.add("nw-bundle", compact ? "nw-bundle-compact" : "nw-bundle-full");
+
+  const headMain = el("div", { class: "nw-bundle-headmain" });
+  if (cfg.eyebrow) headMain.append(atom("p", { atomId: "eyebrow", class: "nw-bundle-eyebrow", text: cfg.eyebrow, overrides }));
+  headMain.append(atom("strong", { atomId: "title", class: "nw-bundle-title nw-title", text: cfg.title ?? "Sumá estos complementos", overrides }));
+
+  const header = atom("div", { atomId: "header", class: "nw-bundle-head", overrides }, [
+    headMain,
+    cfg.discountLabel ? nwBadge({ atomId: "discount", class: "nw-bundle-chip", text: cfg.discountLabel, overrides }) : null,
   ]);
 
-  const list = atom(
-    "div",
-    { atomId: "list", class: "nw-list", overrides },
-    products.map((p, i) =>
-      atom("div", { atomId: `product-${i}`, class: "nw-item", text: `• ${p.title || p.id}`, overrides }),
-    ),
-  );
+  const list = el("div", { class: "nw-bundle-list" }, products.map((p) => productRow(p, emit)));
 
   const cta = nwButton({
     atomId: "cta",
-    text: cfg.ctaText ?? "Agregar combo",
+    class: "nw-bundle-addall",
+    text: cfg.ctaText ?? "Agregar seleccionados",
     overrides,
-    onClick: () =>
-      emit("block_clicked", { action: "cta", products: products.map((p) => p.id) }),
+    onClick: () => emit("block_clicked", { action: "cta", products: products.map((p) => p.id) }),
     // assisted_add_to_cart is emitted once the storefront add-to-cart hook fires (F4 follow-up).
   });
+  const foot = el("div", { class: "nw-bundle-foot" }, [cta]);
 
-  root.append(header, list, cta);
+  root.append(header, list, foot);
 };

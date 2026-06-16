@@ -87,6 +87,8 @@ export interface ProductOption {
   title: string;
   image?: string;
   price?: string;
+  /** real attribute variants (Talle/Color…), e.g. { label: "S / Rojo" }; absent if the product has none. */
+  variants?: { id: string; label: string; price?: string }[];
 }
 
 export interface RecipeDTO {

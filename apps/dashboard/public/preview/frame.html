@@ -16,6 +16,7 @@
       #nw-isolated-canvas {
         display: none;
         min-height: 100vh;
+        flex-direction: column;
         align-items: center;
         justify-content: center;
         padding: 32px 16px;
@@ -25,7 +26,10 @@
       body.nw-mode-isolated #nw-pdp-canvas { display: none !important; }
       body.nw-mode-context #nw-isolated-canvas { display: none !important; }
       body.nw-mode-context #nw-pdp-canvas { display: block; }
-      #nw-isolated-anchor { min-height: 1px; width: min(560px, 100%); }
+      /* The runtime inserts <nube-smart-block> as a sibling *after* this anchor, so the anchor
+         itself stays empty — keep it from reserving width, and size/center the widget instead. */
+      #nw-isolated-anchor { min-height: 0; width: 100%; }
+      #nw-isolated-canvas > nube-smart-block { width: min(560px, 100%); }
       #nw-pdp-canvas { display: none; }
       .wrap { max-width: 100%; margin: 0 auto; padding: 24px 16px 48px; }
       /* Simulates TN theme row/col — inserting after product-info breaks layout */

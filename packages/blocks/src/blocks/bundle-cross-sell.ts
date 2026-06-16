@@ -4,6 +4,7 @@ import { darkTheme, lightTheme } from "../themes";
 
 const configSchema = z
   .object({
+    eyebrow: z.string().max(40).optional(),
     title: z.string().min(1).max(80),
     ctaText: z.string().min(1).max(40),
     discountLabel: z.string().max(24).optional(),
@@ -14,6 +15,9 @@ const configSchema = z
           title: z.string().max(160).optional(),
           image: z.string().url().optional(),
           price: z.string().max(40).optional(),
+          oldPrice: z.string().max(40).optional(),
+          variants: z.array(z.string().max(60)).max(100).optional(),
+          inStock: z.boolean().optional(),
         }),
       )
       .min(1)
@@ -26,21 +30,23 @@ export type BundleCrossSellConfig = z.infer<typeof configSchema>;
 export const bundleCrossSell: BlockDefinition<BundleCrossSellConfig> = {
   key: "bundle-cross-sell",
   name: "Bundle / Cross-sell",
-  version: "1.0.0",
-  description: "Ofrece un combo de productos complementarios con un incentivo de descuento.",
+  version: "2.0.0",
+  description: "Ofrece productos complementarios con imagen, precio y botón de agregar por ítem.",
   configSchema,
   contentFields: [
-    { kind: "text", key: "title", label: "Título", placeholder: "Llevá el combo y ahorrá", maxLength: 80, required: true },
-    { kind: "text", key: "ctaText", label: "Texto del botón", placeholder: "Agregar combo", maxLength: 40, required: true },
+    { kind: "text", key: "eyebrow", label: "Antetítulo", placeholder: "Combiná tu look", maxLength: 40 },
+    { kind: "text", key: "title", label: "Título", placeholder: "Sumá estos complementos", maxLength: 80, required: true },
+    { kind: "text", key: "ctaText", label: "Texto del botón", placeholder: "Agregar seleccionados", maxLength: 40, required: true },
     { kind: "text", key: "discountLabel", label: "Etiqueta de descuento", placeholder: "-15%", maxLength: 24 },
-    { kind: "product-picker", key: "products", label: "Productos del combo", min: 1, max: 6 },
+    { kind: "product-picker", key: "products", label: "Productos complementarios", min: 1, max: 6 },
   ],
   supportedPlacements: ["pdp", "cart"],
   structuralVariants: [
-    { value: "stacked", label: "Apilado" },
-    { value: "inline", label: "En línea" },
+    { value: "full", label: "Completo" },
+    { value: "compact", label: "Compacto" },
   ],
   editableElements: [
+    { id: "eyebrow", label: "Antetítulo" },
     { id: "title", label: "Título" },
     { id: "discount", label: "Etiqueta de descuento" },
     { id: "cta", label: "Botón (CTA)" },
@@ -50,12 +56,13 @@ export const bundleCrossSell: BlockDefinition<BundleCrossSellConfig> = {
     {
       id: "minimal-light",
       name: "Minimal claro",
-      description: "Limpio, alto contraste, ideal para tiendas neutras.",
-      structuralVariant: "stacked",
+      description: "Cards generosas, alto contraste, ideal para tiendas neutras.",
+      structuralVariant: "full",
       theme: lightTheme,
       config: {
-        title: "Completá tu compra y ahorrá",
-        ctaText: "Agregar combo",
+        eyebrow: "Combiná tu look",
+        title: "Sumá estos complementos",
+        ctaText: "Agregar seleccionados",
         discountLabel: "-15%",
         products: [],
       } satisfies BundleCrossSellConfig,
@@ -63,11 +70,12 @@ export const bundleCrossSell: BlockDefinition<BundleCrossSellConfig> = {
     {
       id: "bold-dark",
       name: "Marca oscura",
-      description: "Acento vibrante sobre fondo oscuro.",
-      structuralVariant: "inline",
+      description: "Filas compactas con acento vibrante sobre fondo oscuro.",
+      structuralVariant: "compact",
       theme: darkTheme,
       config: {
-        title: "Combo recomendado para vos",
+        eyebrow: "Suele comprarse junto",
+        title: "Completá la compra",
         ctaText: "Sumar al carrito",
         discountLabel: "Combo -20%",
         products: [],

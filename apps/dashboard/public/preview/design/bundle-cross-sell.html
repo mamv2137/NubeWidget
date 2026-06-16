@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>bundle-cross-sell · exploración de diseño</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Hanken+Grotesk:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  /* ============================================================================
+     DESIGN EXPLORATION — bundle-cross-sell (Productos complementarios)
+     Goal: elevate Wigy's flat baseline into something premium that stays themeable.
+     Everything the widget paints reads from --nw-* tokens (the real runtime contract),
+     so this maps 1:1 to the atomic system later. The "extra" polish vars (--x-*) are
+     derived from the brand tokens via color-mix — achievable in the real css.ts too.
+     ============================================================================ */
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: #e9eaee;
+    background-image: radial-gradient(circle at 1px 1px, rgba(0,0,0,.045) 1px, transparent 0);
+    background-size: 22px 22px;
+    color: #14151a;
+    font-family: "Schibsted Grotesk", system-ui, sans-serif;
+    min-height: 100vh;
+  }
+
+  /* ---- page chrome (not part of the widget) ---- */
+  .page { max-width: 1180px; margin: 0 auto; padding: 28px 20px 80px; }
+  .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+  .page-title { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #6b6e78; }
+  .page-sub { margin: 4px 0 0; font-size: 22px; font-weight: 700; letter-spacing: -.02em; font-family: "Bricolage Grotesque", sans-serif; }
+  .switcher { display: flex; gap: 6px; padding: 5px; background: #fff; border: 1px solid #dcdde3; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+  .switcher button {
+    border: 0; background: none; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600;
+    padding: 8px 15px; border-radius: 999px; color: #5a5d67; transition: all .18s ease;
+  }
+  .switcher button:hover { color: #14151a; }
+  .switcher button[aria-pressed="true"] { background: #14151a; color: #fff; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+
+  .stage { display: flex; flex-direction: column; gap: 12px; }
+  .stage-label { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #6b6e78; letter-spacing: .02em; }
+  .stage-label b { color: #14151a; font-weight: 700; }
+  .stage-label .dot { width: 6px; height: 6px; border-radius: 50%; background: #b8bac2; }
+
+  /* the "storefront" surface the widget sits in — neutral, like a real PDP column */
+  .canvas { background: var(--page-bg, #f4f4f6); border: 1px solid rgba(0,0,0,.06); border-radius: 18px; padding: 20px; transition: background .3s ease; }
+
+  /* ===========================================================================
+     WIDGET TOKENS — defaults + per-store theme overrides
+     =========================================================================== */
+  .nw {
+    /* defaults (light/boutique) */
+    --nw-bg: #ffffff;
+    --nw-surface: #f7f5f2;
+    --nw-text: #1c1a17;
+    --nw-muted: #8a8178;
+    --nw-accent: #c2542b;
+    --nw-accent-text: #ffffff;
+    --nw-border: #ece7e0;
+    --nw-radius: 16px;
+    --nw-space: 18px;
+    --nw-shadow: 0 1px 2px rgba(0,0,0,.05);
+    --nw-font: "Hanken Grotesk", system-ui, sans-serif;
+    --nw-display: "Fraunces", Georgia, serif;
+    --nw-weight-h: 600;
+    --nw-weight-b: 400;
+
+    /* derived polish — works from any brand */
+    --x-accent-soft: color-mix(in srgb, var(--nw-accent) 12%, var(--nw-bg));
+    --x-accent-line: color-mix(in srgb, var(--nw-accent) 26%, var(--nw-border));
+    --x-card: var(--nw-bg);
+    --x-card-hover: color-mix(in srgb, var(--nw-accent) 4%, var(--nw-bg));
+    --x-thumb: color-mix(in srgb, var(--nw-text) 6%, var(--nw-surface));
+    --x-thumb-edge: color-mix(in srgb, var(--nw-text) 10%, transparent);
+    --x-save: color-mix(in srgb, var(--nw-accent) 14%, var(--nw-bg));
+    --x-save-text: color-mix(in srgb, var(--nw-accent) 72%, var(--nw-text));
+    --x-success: #1f9d55;
+    --x-shadow-lift: 0 14px 34px -16px color-mix(in srgb, var(--nw-accent) 40%, rgba(20,18,15,.5));
+
+    font-family: var(--nw-font);
+    color: var(--nw-text);
+  }
+
+  /* —— Studio: dark, sharp, chartreuse accent, grotesque display —— */
+  .nw[data-theme="studio"] {
+    --nw-bg: #15161b;
+    --nw-surface: #1e2027;
+    --nw-text: #f1f1ee;
+    --nw-muted: #8f9098;
+    --nw-accent: #d6ff3f;
+    --nw-accent-text: #14150f;
+    --nw-border: #2a2c34;
+    --nw-radius: 14px;
+    --nw-shadow: 0 1px 2px rgba(0,0,0,.4);
+    --nw-font: "Instrument Sans", system-ui, sans-serif;
+    --nw-display: "Bricolage Grotesque", sans-serif;
+    --nw-weight-h: 700;
+  }
+  .nw[data-theme="studio"] { --x-success: #57e08a; }
+
+  /* —— Bloom: soft, friendly, indigo/violet, rounded —— */
+  .nw[data-theme="bloom"] {
+    --nw-bg: #ffffff;
+    --nw-surface: #f5f4ff;
+    --nw-text: #211f33;
+    --nw-muted: #8884a3;
+    --nw-accent: #5b4bdb;
+    --nw-accent-text: #ffffff;
+    --nw-border: #eceaf7;
+    --nw-radius: 22px;
+    --nw-shadow: 0 1px 2px rgba(40,30,90,.06);
+    --nw-font: "Schibsted Grotesk", system-ui, sans-serif;
+    --nw-display: "Bricolage Grotesque", sans-serif;
+    --nw-weight-h: 700;
+  }
+
+  .canvas[data-theme="studio"] { --page-bg: #0e0f13; }
+  .canvas[data-theme="bloom"] { --page-bg: #efedfb; }
+
+  /* a stand-in PDP context line above the widget */
+  .pdp-stub { padding: 0 4px 16px; }
+  .pdp-stub .pdp-name { font-family: var(--nw-display); font-size: 19px; font-weight: var(--nw-weight-h); color: var(--nw-text); margin: 0 0 6px; letter-spacing: -.01em; }
+  .pdp-stub .pdp-price { font-size: 16px; font-weight: 600; color: var(--nw-text); }
+  .pdp-stub .pdp-buy { margin-top: 12px; height: 44px; border-radius: calc(var(--nw-radius) - 4px); background: color-mix(in srgb, var(--nw-text) 90%, transparent); display: flex; align-items: center; justify-content: center; color: var(--nw-bg); font-weight: 600; font-size: 14px; }
+
+  /* ===========================================================================
+     SHARED WIDGET PRIMITIVES
+     =========================================================================== */
+  .nw-root {
+    background: var(--nw-bg);
+    border: 1px solid var(--nw-border);
+    border-radius: var(--nw-radius);
+    padding: var(--nw-space);
+    box-shadow: var(--nw-shadow);
+  }
+  .nw-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+  .nw-eyebrow { display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--nw-accent); margin: 0 0 7px; }
+  .nw-eyebrow svg { width: 13px; height: 13px; }
+  .nw-title { font-family: var(--nw-display); font-weight: var(--nw-weight-h); font-size: 21px; line-height: 1.15; letter-spacing: -.02em; margin: 0; color: var(--nw-text); }
+  .nw-title em { font-style: italic; }
+  .nw-save-chip {
+    flex: none; display: inline-flex; flex-direction: column; align-items: flex-end; gap: 1px;
+    background: var(--x-save); color: var(--x-save-text);
+    border-radius: calc(var(--nw-radius) * .6); padding: 7px 12px; line-height: 1.1;
+    border: 1px solid var(--x-accent-line);
+  }
+  .nw-save-chip .lbl { font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
+  .nw-save-chip .amt { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .nw-list { display: flex; flex-direction: column; }
+
+  /* price block (shared) */
+  .nw-price { display: flex; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+  .nw-price .now { font-weight: 700; color: var(--nw-text); letter-spacing: -.01em; }
+  .nw-price .was { font-size: 12px; color: var(--nw-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+
+  /* add button (shared base) — circular, morphs on add */
+  .nw-add {
+    --sz: 44px;
+    flex: none; position: relative; width: var(--sz); height: var(--sz);
+    border: 1px solid var(--x-accent-line); border-radius: calc(var(--nw-radius) * .55);
+    background: var(--nw-accent); color: var(--nw-accent-text);
+    cursor: pointer; font: inherit; display: grid; place-items: center;
+    transition: transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .2s ease, background .2s ease, width .32s cubic-bezier(.2,.8,.2,1);
+    overflow: hidden; -webkit-tap-highlight-color: transparent;
+  }
+  .nw-add:hover { transform: translateY(-1px); box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--nw-accent) 70%, transparent); }
+  .nw-add:active { transform: translateY(0) scale(.96); }
+  .nw-add svg { width: 20px; height: 20px; transition: opacity .15s ease, transform .25s ease; }
+  .nw-add .ic-plus { position: absolute; }
+  .nw-add .ic-check { position: absolute; opacity: 0; transform: scale(.4) rotate(-20deg); }
+  .nw-add .spinner { position: absolute; width: 18px; height: 18px; border: 2px solid color-mix(in srgb, var(--nw-accent-text) 35%, transparent); border-top-color: var(--nw-accent-text); border-radius: 50%; opacity: 0; animation: nw-spin .6s linear infinite; }
+  .nw-add .added-label { position: absolute; font-size: 13px; font-weight: 700; opacity: 0; white-space: nowrap; }
+
+  .nw-add[data-state="loading"] .ic-plus { opacity: 0; }
+  .nw-add[data-state="loading"] .spinner { opacity: 1; }
+  .nw-add[data-state="added"] { background: var(--x-success); border-color: transparent; box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--x-success) 60%, transparent); }
+  .nw-add[data-state="added"] .ic-plus { opacity: 0; transform: scale(.4); }
+  .nw-add[data-state="added"] .ic-check { opacity: 1; transform: scale(1) rotate(0); }
+  .nw-add[data-state="added"].pop { animation: nw-pop .4s cubic-bezier(.2,.8,.2,1); }
+
+  @keyframes nw-spin { to { transform: rotate(360deg); } }
+  @keyframes nw-pop { 0% { transform: scale(1); } 40% { transform: scale(1.16); } 100% { transform: scale(1); } }
+  @keyframes nw-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  /* variant select (shared) */
+  .nw-variant {
+    appearance: none; -webkit-appearance: none; font: inherit; font-size: 12px; font-weight: 600;
+    color: var(--nw-text); background: var(--nw-bg); border: 1px solid var(--nw-border);
+    border-radius: calc(var(--nw-radius) * .45); padding: 6px 28px 6px 11px; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 9px center;
+  }
+  .nw-variant:focus-visible { outline: 2px solid var(--nw-accent); outline-offset: 1px; }
+
+  /* out of stock notify pill */
+  .nw-notify { border: 1px dashed var(--x-accent-line); background: var(--x-accent-soft); color: var(--x-save-text); border-radius: calc(var(--nw-radius)*.55); height: 44px; padding: 0 14px; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .nw-notify svg { width: 14px; height: 14px; }
+
+  /* footer / add-all */
+  .nw-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--nw-border); }
+  .nw-foot .total { font-size: 13px; color: var(--nw-muted); }
+  .nw-foot .total b { display: block; font-size: 18px; color: var(--nw-text); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .nw-addall { border: 0; cursor: pointer; font: inherit; font-weight: 700; font-size: 14px; color: var(--nw-accent-text); background: var(--nw-accent); border-radius: calc(var(--nw-radius)*.6); padding: 13px 22px; transition: transform .16s ease, filter .2s ease; }
+  .nw-addall:hover { transform: translateY(-1px); filter: brightness(1.04); }
+  .nw-addall:active { transform: translateY(0) scale(.98); }
+
+  /* =========================================================================
+     TREATMENT A — "Editorial": generous cards, ghost→fill, hover lift
+     ========================================================================= */
+  .ta .nw-item {
+    display: flex; align-items: center; gap: 15px; padding: 14px;
+    border: 1px solid var(--nw-border); border-radius: calc(var(--nw-radius) * .8);
+    background: var(--x-card); transition: background .2s ease, border-color .2s ease, box-shadow .25s ease, transform .25s ease;
+    position: relative;
+  }
+  .ta .nw-list { gap: 11px; }
+  .ta .nw-item:hover { background: var(--x-card-hover); border-color: var(--x-accent-line); box-shadow: var(--x-shadow-lift); transform: translateY(-2px); }
+  .ta .nw-thumb { flex: none; width: 66px; height: 66px; border-radius: calc(var(--nw-radius) * .55); overflow: hidden; background: var(--x-thumb); box-shadow: inset 0 0 0 1px var(--x-thumb-edge); }
+  .ta .nw-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .ta .nw-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+  .ta .nw-name { font-weight: 600; font-size: 15px; line-height: 1.25; letter-spacing: -.01em; color: var(--nw-text); }
+  .ta .nw-price .now { font-size: 16px; }
+  .ta .nw-variant { align-self: flex-start; margin-top: 2px; }
+
+  /* =========================================================================
+     TREATMENT B — "Compact": dense rows split by hairlines, tidy for 4-6 items
+     ========================================================================= */
+  .tb .nw-list { gap: 0; }
+  .tb .nw-item { display: flex; align-items: center; gap: 13px; padding: 13px 4px; position: relative; }
+  .tb .nw-item + .nw-item { border-top: 1px solid var(--nw-border); }
+  .tb .nw-item::before { content: ""; position: absolute; inset: -1px -10px; border-radius: 12px; background: var(--x-card-hover); opacity: 0; transition: opacity .2s ease; z-index: 0; }
+  .tb .nw-item:hover::before { opacity: 1; }
+  .tb .nw-item > * { position: relative; z-index: 1; }
+  .tb .nw-thumb { flex: none; width: 52px; height: 52px; border-radius: calc(var(--nw-radius) * .5); overflow: hidden; background: var(--x-thumb); box-shadow: inset 0 0 0 1px var(--x-thumb-edge); }
+  .tb .nw-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tb .nw-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .tb .nw-name { font-weight: 600; font-size: 14px; letter-spacing: -.01em; color: var(--nw-text); }
+  .tb .nw-mid { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tb .nw-price .now { font-size: 14px; }
+  .tb .nw-add { --sz: 40px; }
+  .tb .nw-notify { height: 40px; }
+
+  /* sold-out dimming on the info, button stays interactive (notify) */
+  .nw-item.sold .nw-thumb,
+  .nw-item.sold .nw-info { opacity: .55; }
+  .nw-item.sold .nw-thumb { filter: grayscale(.4); }
+  .nw-stock-flag { font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--nw-muted); }
+
+  .stagger > * { animation: nw-rise .5s cubic-bezier(.2,.8,.2,1) both; }
+  .stagger > *:nth-child(1){animation-delay:.04s} .stagger > *:nth-child(2){animation-delay:.10s}
+  .stagger > *:nth-child(3){animation-delay:.16s} .stagger > *:nth-child(4){animation-delay:.22s}
+
+  .note { margin-top: 30px; font-size: 12.5px; line-height: 1.6; color: #5a5d67; max-width: 680px; }
+  .note b { color: #14151a; }
+  .note code { background: #fff; border: 1px solid #dcdde3; border-radius: 5px; padding: 1px 6px; font-size: 12px; }
+
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="page-head">
+    <div>
+      <p class="page-title">Exploración de diseño · paso 1</p>
+      <h1 class="page-sub">bundle-cross-sell — Productos complementarios</h1>
+    </div>
+    <div class="switcher" id="switcher" role="group" aria-label="Marca de tienda">
+      <button data-theme="boutique" aria-pressed="true">Boutique</button>
+      <button data-theme="studio" aria-pressed="false">Studio</button>
+      <button data-theme="bloom" aria-pressed="false">Bloom</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- ================= TREATMENT A ================= -->
+    <div class="stage">
+      <div class="stage-label"><span class="dot"></span>Tratamiento <b>A · Editorial</b> — cards generosas, hover lift</div>
+      <div class="canvas" data-theme="boutique" data-canvas>
+        <div class="pdp-stub">
+          <p class="pdp-name">Camisa de lino — Arena</p>
+          <p class="pdp-price">$ 24.900</p>
+          <div class="pdp-buy">Agregar al carrito</div>
+        </div>
+
+        <div class="nw" data-theme="boutique" data-widget>
+          <div class="nw-root">
+            <div class="nw-head">
+              <div>
+                <p class="nw-eyebrow">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/></svg>
+                  Combiná tu look
+                </p>
+                <h2 class="nw-title">Suma estos <em>complementos</em></h2>
+              </div>
+              <div class="nw-save-chip" data-save-chip>
+                <span class="lbl">Ahorrás</span>
+                <span class="amt" data-save-amt>$ 0</span>
+              </div>
+            </div>
+
+            <div class="nw-list ta stagger" data-list></div>
+
+            <div class="nw-foot">
+              <div class="total">Total complementos<b data-total>$ 0</b></div>
+              <button class="nw-addall" type="button">Agregar seleccionados</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= TREATMENT B ================= -->
+    <div class="stage">
+      <div class="stage-label"><span class="dot"></span>Tratamiento <b>B · Compacto</b> — filas densas con hairlines</div>
+      <div class="canvas" data-theme="boutique" data-canvas>
+        <div class="pdp-stub">
+          <p class="pdp-name">Camisa de lino — Arena</p>
+          <p class="pdp-price">$ 24.900</p>
+          <div class="pdp-buy">Agregar al carrito</div>
+        </div>
+
+        <div class="nw" data-theme="boutique" data-widget>
+          <div class="nw-root">
+            <div class="nw-head">
+              <div>
+                <p class="nw-eyebrow">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7 9 18l-5-5"/></svg>
+                  Suele comprarse junto
+                </p>
+                <h2 class="nw-title">Completá la compra</h2>
+              </div>
+              <div class="nw-save-chip" data-save-chip>
+                <span class="lbl">Ahorrás</span>
+                <span class="amt" data-save-amt>$ 0</span>
+              </div>
+            </div>
+
+            <div class="nw-list tb stagger" data-list></div>
+
+            <div class="nw-foot">
+              <div class="total">Total complementos<b data-total>$ 0</b></div>
+              <button class="nw-addall" type="button">Agregar seleccionados</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">
+    <b>Cómo leer esto.</b> Todo lo que pinta el widget sale de tokens <code>--nw-*</code> (el contrato real del runtime),
+    por eso cambia de marca con el switcher de arriba sin tocar el layout. La "polish" (sombras de realce, chip de ahorro,
+    estado <i>agregado</i> con check) sale de <code>color-mix()</code> sobre el accent de la tienda, así se ve premium con
+    cualquier paleta. Probá: tocá el <b>+</b> de cada ítem (agrega → spinner → check, actualiza el ahorro y el total),
+    cambiá la <b>variante</b>, y mirá el ítem <b>sin stock</b> (ofrece "Avísame", que engancha con el back-in-stock).
+  </p>
+</div>
+
+<script>
+  // —— demo data ——
+  const PRODUCTS = [
+    { id: "p1", name: "Pañuelo de seda estampado", now: 10500, was: 12000, img: "https://images.unsplash.com/photo-1601924994987-69e26d50dc26?w=240&q=80&auto=format&fit=crop", variants: null, stock: true },
+    { id: "p2", name: "Cinturón de cuero trenzado", now: 7000, was: 12000, img: "https://images.unsplash.com/photo-1624222247344-550fb60583dc?w=240&q=80&auto=format&fit=crop", variants: null, stock: true },
+    { id: "p3", name: "Remera básica de algodón", now: 7500, was: 12000, img: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=240&q=80&auto=format&fit=crop", variants: ["Talle S","Talle M","Talle L"], stock: true },
+    { id: "p4", name: "Gorro de lana merino", now: 9800, was: 13500, img: "https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=240&q=80&auto=format&fit=crop", variants: null, stock: false },
+  ];
+  const money = (n) => "$ " + n.toLocaleString("es-AR");
+
+  const plus = `<svg class="ic-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`;
+  const check = `<svg class="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7 9 18l-5-5"/></svg>`;
+  const bell = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`;
+
+  function buildItem(p) {
+    const item = document.createElement("div");
+    item.className = "nw-item" + (p.stock ? "" : " sold");
+
+    const variantHtml = p.variants
+      ? `<select class="nw-variant" aria-label="Variante de ${p.name}">${p.variants.map(v => `<option>${v}</option>`).join("")}</select>`
+      : "";
+
+    if (item.closest) { /* layout-agnostic markup; CSS per-treatment does the rest */ }
+
+    item.innerHTML = `
+      <div class="nw-thumb"><img src="${p.img}" alt="" loading="lazy" /></div>
+      <div class="nw-info">
+        <span class="nw-name">${p.name}</span>
+        <div class="nw-mid">
+          <div class="nw-price"><span class="now">${money(p.now)}</span>${p.was ? `<span class="was">${money(p.was)}</span>` : ""}</div>
+          ${p.stock ? variantHtml : `<span class="nw-stock-flag">Sin stock</span>`}
+        </div>
+      </div>
+      ${p.stock
+        ? `<button class="nw-add" data-state="idle" data-add data-price="${p.now}" data-was="${p.was||p.now}" aria-label="Agregar ${p.name}">${plus}${check}<span class="spinner"></span></button>`
+        : `<button class="nw-notify" type="button" aria-label="Avisarme cuando haya stock">${bell}Avísame</button>`}
+    `;
+    return item;
+  }
+
+  function wireWidget(widget) {
+    const list = widget.querySelector("[data-list]");
+    const totalEl = widget.querySelector("[data-total]");
+    const saveEl = widget.querySelector("[data-save-amt]");
+    const chip = widget.querySelector("[data-save-chip]");
+    let total = 0, saved = 0;
+    chip.style.visibility = "hidden";
+
+    PRODUCTS.forEach(p => list.appendChild(buildItem(p)));
+
+    list.querySelectorAll("[data-add]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (btn.dataset.state === "loading") return;
+        if (btn.dataset.state === "added") {           // toggle off
+          btn.dataset.state = "idle";
+          total -= +btn.dataset.price;
+          saved -= (+btn.dataset.was - +btn.dataset.price);
+          render();
+          return;
+        }
+        btn.dataset.state = "loading";
+        setTimeout(() => {
+          btn.dataset.state = "added";
+          btn.classList.add("pop");
+          setTimeout(() => btn.classList.remove("pop"), 420);
+          total += +btn.dataset.price;
+          saved += (+btn.dataset.was - +btn.dataset.price);
+          render();
+        }, 480);
+      });
+    });
+
+    function render() {
+      totalEl.textContent = money(total);
+      saveEl.textContent = money(saved);
+      chip.style.visibility = saved > 0 ? "visible" : "hidden";
+    }
+  }
+
+  document.querySelectorAll("[data-widget]").forEach(wireWidget);
+
+  // theme switcher — drives every canvas + widget at once
+  const switcher = document.getElementById("switcher");
+  switcher.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const theme = btn.dataset.theme;
+    switcher.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+    document.querySelectorAll("[data-canvas]").forEach(c => c.setAttribute("data-theme", theme));
+    document.querySelectorAll("[data-widget]").forEach(w => w.setAttribute("data-theme", theme));
+  });
+</script>
+</body>
+</html>

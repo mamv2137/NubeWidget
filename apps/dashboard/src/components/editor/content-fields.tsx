@@ -152,6 +152,27 @@ interface ProductItem {
   title?: string;
   image?: string;
   price?: string;
+  /** variant labels offered to shoppers (Talle/Color…), auto-filled from the store product. */
+  variants?: string[];
+}
+
+/** Read-only preview of a product's variants — confirms what shoppers will see in the widget. */
+function VariantPreview({ options }: { options: string[] }) {
+  const [v, setV] = useState(options[0]);
+  return (
+    <Select value={v} onValueChange={setV}>
+      <SelectTrigger className="h-7 w-auto gap-1.5 text-xs">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => (
+          <SelectItem key={o} value={o} className="text-xs">
+            {o}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
 }
 
 function ProductPicker({
@@ -190,7 +211,11 @@ function ProductPicker({
 
   function add(p: ProductOption) {
     if (selectedIds.has(p.id) || value.length >= max) return;
-    onChange([...value, { id: p.id, title: p.title, image: p.image, price: p.price }]);
+    const variants = p.variants?.map((v) => v.label).filter(Boolean).slice(0, 100);
+    onChange([
+      ...value,
+      { id: p.id, title: p.title, image: p.image, price: p.price, ...(variants?.length ? { variants } : {}) },
+    ]);
   }
 
   return (
@@ -207,9 +232,12 @@ function ProductPicker({
               ) : (
                 <div className="size-10 rounded bg-[var(--muted)]" />
               )}
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="truncate text-sm">{item.title || item.id}</div>
-                {item.price && <div className="text-xs text-[var(--muted-foreground)]">${item.price}</div>}
+                <div className="flex items-center gap-2">
+                  {item.price && <span className="text-xs text-[var(--muted-foreground)]">${item.price}</span>}
+                  {item.variants && item.variants.length > 0 && <VariantPreview options={item.variants} />}
+                </div>
               </div>
               <Button variant="ghost" size="icon" onClick={() => onChange(value.filter((v) => v.id !== item.id))}>
                 <Trash2 className="size-4" />

@@ -53,23 +53,91 @@ export function StaticPreview({
 
   return (
     <div style={surface} className="w-full max-w-md text-sm">
-      {definitionKey === "bundle-cross-sell" && (
+      {definitionKey === "bundle-cross-sell" && (() => {
+        type BProduct = { id?: string; title?: string; image?: string; price?: string; oldPrice?: string; variants?: string[]; inStock?: boolean };
+        const products = (config.products as BProduct[]) ?? [];
+        const compact = variant === "compact";
+        const sq = compact ? 48 : 60;
+        const btn = compact ? 40 : 44;
+        return (
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <strong>{(config.title as string) || "Título del combo"}</strong>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              {Boolean(config.eyebrow) && (
+                <p style={{ color: c.accent, fontSize: 11, fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase", margin: "0 0 6px" }}>
+                  {config.eyebrow as string}
+                </p>
+              )}
+              <strong style={{ fontSize: 18, letterSpacing: "-.02em" }}>{(config.title as string) || "Sumá estos complementos"}</strong>
+            </div>
             {Boolean(config.discountLabel) && (
-              <span style={{ ...cta, padding: "2px 8px", fontSize: 12 }}>{config.discountLabel as string}</span>
+              <span style={{ ...cta, padding: "3px 9px", fontSize: 12, flex: "none" }}>{config.discountLabel as string}</span>
             )}
           </div>
-          <div className="space-y-1" style={{ color: c.muted ?? c.text }}>
-            {((config.products as { id: string; title?: string }[]) ?? []).map((p, i) => (
-              <div key={i}>• {p.title || p.id || "Producto"}</div>
-            ))}
-            {(!(config.products as unknown[])?.length) && <div>• (agregá productos)</div>}
+
+          <div style={{ display: "flex", flexDirection: "column", gap: compact ? 0 : 10 }}>
+            {products.length === 0 && (
+              <div style={{ color: c.muted ?? c.text, fontSize: 13 }}>(agregá productos complementarios)</div>
+            )}
+            {products.map((p, i) => {
+              const sold = p.inStock === false;
+              return (
+                <div
+                  key={i}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: compact ? 12 : 14,
+                    padding: compact ? "12px 0" : 12,
+                    border: compact ? undefined : `1px solid ${c.border ?? "#e5e5ea"}`,
+                    borderTop: compact && i > 0 ? `1px solid ${c.border ?? "#e5e5ea"}` : undefined,
+                    borderRadius: compact ? 0 : 12,
+                    background: compact ? undefined : c.bg,
+                    opacity: sold ? 0.6 : 1,
+                  }}
+                >
+                  <div style={{ flex: "none", width: sq, height: sq, borderRadius: 10, overflow: "hidden", background: c.surface ?? "#eee", boxShadow: `inset 0 0 0 1px ${c.border ?? "rgba(0,0,0,.06)"}` }}>
+                    {p.image && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+                    )}
+                  </div>
+                  <div style={{ flex: "1 1 auto", minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: compact ? 14 : 15 }}>{p.title || p.id || "Producto"}</div>
+                    <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10, marginTop: 3 }}>
+                      <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+                        {p.price && <span style={{ fontWeight: 700, fontSize: compact ? 14 : 16 }}>{p.price}</span>}
+                        {p.oldPrice && <span style={{ fontSize: 12, color: c.muted ?? c.text, textDecoration: "line-through" }}>{p.oldPrice}</span>}
+                        {sold && <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", color: c.muted ?? c.text }}>Sin stock</span>}
+                      </div>
+                      {!sold && p.variants && p.variants.length > 0 && (
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: c.text, background: c.bg, border: `1px solid ${c.border ?? "#ddd"}`, borderRadius: 8, padding: "5px 9px" }}>
+                          {p.variants[0]}
+                          <span style={{ color: c.muted ?? c.text }}>▾</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {sold ? (
+                    <span style={{ flex: "none", border: `1px dashed ${c.accent}`, color: c.accent, borderRadius: 11, height: btn, padding: "0 14px", fontSize: 12.5, fontWeight: 700, display: "inline-flex", alignItems: "center" }}>
+                      Avísame
+                    </span>
+                  ) : (
+                    <span style={{ flex: "none", width: btn, height: btn, borderRadius: 11, background: c.accent, color: c.accentText ?? "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 22 }}>
+                      +
+                    </span>
+                  )}
+                </div>
+              );
+            })}
           </div>
-          <span style={cta}>{(config.ctaText as string) || "Agregar combo"}</span>
+
+          <div style={{ display: "flex", justifyContent: "flex-end", paddingTop: 12, borderTop: `1px solid ${c.border ?? "#e5e5ea"}` }}>
+            <span style={cta}>{(config.ctaText as string) || "Agregar seleccionados"}</span>
+          </div>
         </div>
-      )}
+        );
+      })()}
 
       {definitionKey === "trust-benefits" && (
         <div className="space-y-3">
@@ -85,21 +153,51 @@ export function StaticPreview({
         </div>
       )}
 
-      {definitionKey === "lead-capture" && (
+      {definitionKey === "lead-capture" && (() => {
+        const wantEmail = config.collectEmail !== false;
+        const wantWhatsapp = config.collectWhatsapp === true;
+        const both = wantEmail && wantWhatsapp;
+        // Active channel drives the single input placeholder; email leads when present.
+        const activeIsEmail = wantEmail;
+        return (
         <div className="space-y-3">
           <strong>{(config.headline as string) || "Desbloqueá tu cupón"}</strong>
           {Boolean(config.description) && (
             <p style={{ color: c.muted ?? c.text }}>{config.description as string}</p>
           )}
+          {both && (
+            <div
+              className="flex gap-1 rounded p-[3px]"
+              style={{ background: c.surface ?? "#fff", border: `1px solid ${c.border ?? "#ddd"}` }}
+            >
+              {[
+                { label: "Email", on: activeIsEmail },
+                { label: "Teléfono", on: !activeIsEmail },
+              ].map((t) => (
+                <span
+                  key={t.label}
+                  className="flex-1 rounded px-2 py-1.5 text-center text-xs font-semibold"
+                  style={
+                    t.on
+                      ? { background: c.bg, color: c.text, boxShadow: "0 1px 2px rgba(0,0,0,.08)" }
+                      : { color: c.muted ?? c.text }
+                  }
+                >
+                  {t.label}
+                </span>
+              ))}
+            </div>
+          )}
           <div
             className="rounded px-3 py-2 text-xs"
             style={{ background: c.surface ?? "#fff", border: `1px solid ${c.border ?? "#ddd"}`, color: c.muted ?? c.text }}
           >
-            {config.collectWhatsapp ? "+54 9 …" : "tu@email.com"}
+            {activeIsEmail ? "tu@email.com" : "+54 9 11 1234 5678"}
           </div>
           <span style={cta}>{(config.buttonText as string) || "Quiero mi cupón"}</span>
         </div>
-      )}
+        );
+      })()}
 
       {definitionKey === "smart-nudge" && (
         <div className="space-y-3">

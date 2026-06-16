@@ -12,16 +12,23 @@ interface Config {
   couponCode?: string;
 }
 
+type ChannelKey = "email" | "whatsapp";
+interface Channel {
+  key: ChannelKey;
+  label: string;
+  input: HTMLInputElement;
+}
+
 /**
  * Lead capture, composed from atoms. The text/CTA atoms (`title`, `description`, `cta`) carry stable
- * ids + per-element overrides; the form inputs and success message keep their existing markup. Default
- * look is preserved via the existing CSS classes.
+ * ids + per-element overrides. The contact fields are driven by `collectEmail`/`collectWhatsapp`:
+ * one channel renders a single input; both channels render an Email/Teléfono tab switch where the
+ * visitor picks one — only the active channel is required and submitted.
  */
 export const renderLeadCapture: RenderFn = (root: HTMLElement, block: RenderableBlock, emit: BlockEmit) => {
   const cfg = block.config as Config;
   const overrides = block.element_styles ?? {};
 
-  const inputs: HTMLInputElement[] = [];
   const form = el("form", { class: "nw-form" });
 
   form.append(atom("strong", { atomId: "title", class: "nw-title", text: cfg.headline ?? "Desbloqueá tu cupón", overrides }));
@@ -29,16 +36,62 @@ export const renderLeadCapture: RenderFn = (root: HTMLElement, block: Renderable
     form.append(atom("p", { atomId: "description", class: "nw-muted", text: cfg.description, overrides }));
   }
 
-  if (cfg.collectEmail !== false && !cfg.collectWhatsapp) {
-    const email = el("input", { class: "nw-input", attrs: { type: "email", name: "email", placeholder: "tu@email.com", required: "true" } });
-    inputs.push(email);
-    form.append(email);
+  // Which channels are enabled. The config schema guarantees at least one; default to email if both
+  // somehow arrive falsy so the form is never empty.
+  let wantEmail = cfg.collectEmail !== false;
+  const wantWhatsapp = cfg.collectWhatsapp === true;
+  if (!wantEmail && !wantWhatsapp) wantEmail = true;
+
+  const channels: Channel[] = [];
+  if (wantEmail) {
+    channels.push({
+      key: "email",
+      label: "Email",
+      input: el("input", { class: "nw-input", attrs: { type: "email", name: "email", placeholder: "tu@email.com", autocomplete: "email" } }),
+    });
   }
-  if (cfg.collectWhatsapp) {
-    const wa = el("input", { class: "nw-input", attrs: { type: "tel", name: "whatsapp", placeholder: "+54 9 ...", required: "true" } });
-    inputs.push(wa);
-    form.append(wa);
+  if (wantWhatsapp) {
+    channels.push({
+      key: "whatsapp",
+      label: "Teléfono",
+      input: el("input", { class: "nw-input", attrs: { type: "tel", name: "whatsapp", placeholder: "+54 9 11 1234 5678", autocomplete: "tel" } }),
+    });
   }
+
+  let active: ChannelKey = channels[0]?.key ?? "email";
+  const tabButtons = new Map<ChannelKey, HTMLButtonElement>();
+
+  const applyActive = () => {
+    for (const c of channels) {
+      const on = c.key === active;
+      c.input.style.display = on ? "" : "none";
+      if (on) c.input.setAttribute("required", "true");
+      else c.input.removeAttribute("required");
+      const tab = tabButtons.get(c.key);
+      if (tab) {
+        tab.classList.toggle("nw-tab-active", on);
+        tab.setAttribute("aria-selected", on ? "true" : "false");
+      }
+    }
+  };
+
+  // Two channels → tab switch; single channel → just its input.
+  if (channels.length > 1) {
+    const tabs = el("div", { class: "nw-tabs", attrs: { role: "tablist" } });
+    for (const c of channels) {
+      const tab = el("button", { class: "nw-tab", text: c.label, attrs: { type: "button", role: "tab" } });
+      tab.addEventListener("click", () => {
+        if (active === c.key) return;
+        active = c.key;
+        applyActive();
+      });
+      tabButtons.set(c.key, tab);
+      tabs.append(tab);
+    }
+    form.append(tabs);
+  }
+  for (const c of channels) form.append(c.input);
+  applyActive();
 
   const btn = atom("button", { atomId: "cta", class: "nw-cta", text: cfg.buttonText ?? "Quiero mi cupón", attrs: { type: "submit" }, overrides });
   form.append(btn);
@@ -48,11 +101,11 @@ export const renderLeadCapture: RenderFn = (root: HTMLElement, block: Renderable
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    const email = inputs.find((i) => i.type === "email")?.value;
-    const whatsapp = inputs.find((i) => i.type === "tel")?.value;
+    const value = channels.find((c) => c.key === active)?.input.value.trim() || undefined;
     emit("block_submitted", {
-      email: email || undefined,
-      whatsapp: whatsapp || undefined,
+      email: active === "email" ? value : undefined,
+      whatsapp: active === "whatsapp" ? value : undefined,
+      channel: active,
       intent: cfg.couponCode ? "coupon" : "lead",
     });
     form.style.display = "none";
