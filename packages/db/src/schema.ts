@@ -40,7 +40,7 @@ import type {
 export const storeStatus = pgEnum("store_status", ["active", "suspended", "uninstalled"]);
 export const planKey = pgEnum("plan_key", ["free", "starter", "growth"]);
 export const blockInstanceStatus = pgEnum("block_instance_status", ["active", "inactive"]);
-export const placementLocation = pgEnum("placement_location", ["pdp", "cart", "global"]);
+export const placementLocation = pgEnum("placement_location", ["pdp", "cart", "global", "checkout"]);
 export const storefrontEventType = pgEnum("storefront_event_type", [
   "block_viewed",
   "block_clicked",

@@ -16,7 +16,10 @@ const configSchema = z
           image: z.string().url().optional(),
           price: z.string().max(40).optional(),
           oldPrice: z.string().max(40).optional(),
-          variants: z.array(z.string().max(60)).max(100).optional(),
+          variants: z
+            .array(z.object({ id: z.string(), label: z.string().max(60) }))
+            .max(100)
+            .optional(),
           inStock: z.boolean().optional(),
         }),
       )
@@ -40,7 +43,7 @@ export const bundleCrossSell: BlockDefinition<BundleCrossSellConfig> = {
     { kind: "text", key: "discountLabel", label: "Etiqueta de descuento", placeholder: "-15%", maxLength: 24 },
     { kind: "product-picker", key: "products", label: "Productos complementarios", min: 1, max: 6 },
   ],
-  supportedPlacements: ["pdp", "cart"],
+  supportedPlacements: ["pdp", "cart", "checkout"],
   structuralVariants: [
     { value: "full", label: "Completo" },
     { value: "compact", label: "Compacto" },

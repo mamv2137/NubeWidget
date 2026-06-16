@@ -36,6 +36,13 @@
       "when": 1781416725431,
       "tag": "0005_special_silvermane",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1750082400000,
+      "tag": "0006_add_checkout_location",
+      "breakpoints": true
     }
   ]
 }

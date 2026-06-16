@@ -8,7 +8,7 @@ interface Product {
   image?: string;
   price?: string;
   oldPrice?: string;
-  variants?: string[];
+  variants?: { id: string; label: string }[];
   inStock?: boolean;
 }
 interface Config {
@@ -74,7 +74,7 @@ function productRow(p: Product, emit: BlockEmit): HTMLElement {
     mid.append(el("span", { class: "nw-bundle-flag", text: "Sin stock" }));
   } else if (p.variants && p.variants.length) {
     variantSelect = el("select", { class: "nw-bundle-variant", attrs: { "aria-label": `Variante de ${p.title ?? p.id}` } });
-    for (const v of p.variants) variantSelect.append(el("option", { text: v }));
+    for (const v of p.variants) variantSelect.append(el("option", { text: v.label, attrs: { value: v.id } }));
   }
   if (variantSelect) mid.append(variantSelect);
   info.append(mid);

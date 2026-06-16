@@ -14,8 +14,9 @@ export const TiendanubeStoreId = z.string().min(1);
 /** Our tenant id is the internal store row id (uuid). */
 export const StoreId = Uuid;
 
-/** Placement locations. `global` applies site-wide (every storefront page). */
-export const PlacementLocation = z.enum(["pdp", "cart", "global"]);
+/** Placement locations. `global` applies site-wide (every storefront page).
+ *  `checkout` targets the Tiendanube checkout via Nube SDK (all themes). */
+export const PlacementLocation = z.enum(["pdp", "cart", "global", "checkout"]);
 export type PlacementLocation = z.infer<typeof PlacementLocation>;
 
 /**

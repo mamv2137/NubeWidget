@@ -183,6 +183,20 @@ export const ANCHOR_PRESETS: Record<PlacementLocation, AnchorPreset[]> = {
       kind: "legacy",
     },
   ],
+  checkout: [
+    {
+      id: "before_main_content",
+      label: "Antes del contenido principal",
+      description: "Slot de checkout del Nube SDK — disponible en todos los themes.",
+      selector: null,
+    },
+    {
+      id: "after_line_items",
+      label: "Después de los ítems del carrito",
+      description: "Slot de checkout del Nube SDK.",
+      selector: null,
+    },
+  ],
 };
 
 /** Ordered fallback chain when placement anchor is null (auto). */
@@ -209,6 +223,7 @@ export const AUTO_ANCHOR_CHAINS: Record<PlacementLocation, string[]> = {
     ...SITEWIDE_SLOT_IDS.map((id) => nubeSlotSelector(id)),
     "main",
   ],
+  checkout: [],
 };
 
 function findPresetByAnchor(location: PlacementLocation, anchor: string): AnchorPreset | undefined {

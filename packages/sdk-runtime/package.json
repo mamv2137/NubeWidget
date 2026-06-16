@@ -1,0 +1,16 @@
+{
+  "name": "@nube/sdk-runtime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@tiendanube/nube-sdk-jsx": "^0.16.1",
+    "@tiendanube/nube-sdk-types": "^0.68.0",
+    "tsup": "^8.3.0",
+    "typescript": "^5.7.2"
+  }
+}

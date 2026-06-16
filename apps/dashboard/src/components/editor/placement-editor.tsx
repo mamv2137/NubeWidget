@@ -14,6 +14,7 @@ const LOCATION_LABEL: Record<PlacementLocation, string> = {
   pdp: "Página de producto (PDP)",
   cart: "Carrito",
   global: "Todo el sitio (global)",
+  checkout: "Checkout (Nube SDK)",
 };
 const COND_LABEL: Record<string, string> = { product: "Producto", category: "Categoría", tag: "Tag" };
 

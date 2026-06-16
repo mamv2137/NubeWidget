@@ -152,13 +152,13 @@ interface ProductItem {
   title?: string;
   image?: string;
   price?: string;
-  /** variant labels offered to shoppers (Talle/Color…), auto-filled from the store product. */
-  variants?: string[];
+  /** variant options offered to shoppers (Talle/Color…), auto-filled from the store product. */
+  variants?: { id: string; label: string }[];
 }
 
 /** Read-only preview of a product's variants — confirms what shoppers will see in the widget. */
-function VariantPreview({ options }: { options: string[] }) {
-  const [v, setV] = useState(options[0]);
+function VariantPreview({ options }: { options: { id: string; label: string }[] }) {
+  const [v, setV] = useState(options[0]?.label ?? "");
   return (
     <Select value={v} onValueChange={setV}>
       <SelectTrigger className="h-7 w-auto gap-1.5 text-xs">
@@ -166,8 +166,8 @@ function VariantPreview({ options }: { options: string[] }) {
       </SelectTrigger>
       <SelectContent>
         {options.map((o) => (
-          <SelectItem key={o} value={o} className="text-xs">
-            {o}
+          <SelectItem key={o.id || o.label} value={o.label} className="text-xs">
+            {o.label}
           </SelectItem>
         ))}
       </SelectContent>
@@ -211,7 +211,10 @@ function ProductPicker({
 
   function add(p: ProductOption) {
     if (selectedIds.has(p.id) || value.length >= max) return;
-    const variants = p.variants?.map((v) => v.label).filter(Boolean).slice(0, 100);
+    const variants = p.variants
+      ?.map((v) => ({ id: v.id, label: v.label }))
+      .filter((v) => v.label)
+      .slice(0, 100);
     onChange([
       ...value,
       { id: p.id, title: p.title, image: p.image, price: p.price, ...(variants?.length ? { variants } : {}) },

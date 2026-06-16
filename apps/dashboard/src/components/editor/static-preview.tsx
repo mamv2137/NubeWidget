@@ -54,7 +54,7 @@ export function StaticPreview({
   return (
     <div style={surface} className="w-full max-w-md text-sm">
       {definitionKey === "bundle-cross-sell" && (() => {
-        type BProduct = { id?: string; title?: string; image?: string; price?: string; oldPrice?: string; variants?: string[]; inStock?: boolean };
+        type BProduct = { id?: string; title?: string; image?: string; price?: string; oldPrice?: string; variants?: { id: string; label: string }[]; inStock?: boolean };
         const products = (config.products as BProduct[]) ?? [];
         const compact = variant === "compact";
         const sq = compact ? 48 : 60;
@@ -112,7 +112,7 @@ export function StaticPreview({
                       </div>
                       {!sold && p.variants && p.variants.length > 0 && (
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: c.text, background: c.bg, border: `1px solid ${c.border ?? "#ddd"}`, borderRadius: 8, padding: "5px 9px" }}>
-                          {p.variants[0]}
+                          {p.variants[0]?.label}
                           <span style={{ color: c.muted ?? c.text }}>▾</span>
                         </span>
                       )}

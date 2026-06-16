@@ -32,7 +32,9 @@ export async function GET(req: NextRequest) {
   const store = searchParams.get("store");
   const location = searchParams.get("location") as PlacementLocation | null;
 
-  if (!store || (location !== "pdp" && location !== "cart")) {
+  const { PlacementLocation } = await import("@nube/contracts");
+  const parsedLocation = PlacementLocation.safeParse(location);
+  if (!store || !parsedLocation.success) {
     return NextResponse.json({ error: "missing store or location" }, { status: 400, headers: CORS });
   }
 
@@ -42,7 +44,7 @@ export async function GET(req: NextRequest) {
     const origin = new URL(req.url).origin;
     const config = await resolveRuntimeConfig(
       store,
-      location,
+      parsedLocation.data,
       {
         productId: searchParams.get("product_id") ?? undefined,
         categories: csv(searchParams.get("categories")),
