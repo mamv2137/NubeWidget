@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "pnpm --filter @nube/runtime build && pnpm --filter @nube/sdk-runtime build && next build",
+    "build": "pnpm --filter @nube/db migrate:run && pnpm --filter @nube/runtime build && pnpm --filter @nube/sdk-runtime build && next build",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit"
