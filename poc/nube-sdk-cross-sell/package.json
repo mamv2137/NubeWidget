@@ -6,6 +6,7 @@
   "description": "POC: cross-sell add-to-cart + customer session via the real Nube SDK (Web Worker).",
   "scripts": {
     "build": "tsup",
+    "build:serve": "tsup && cp -f dist/main.min.js ../../apps/dashboard/public/rt/cross-sell-sdk.min.js",
     "dev": "concurrently -k -n BUILD,SERVE -c blue,green \"tsup --sourcemap inline --watch\" \"serve dist -l 8080 --cors\""
   },
   "devDependencies": {
