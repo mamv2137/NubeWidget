@@ -189,12 +189,15 @@ export const ANCHOR_PRESETS: Record<PlacementLocation, AnchorPreset[]> = {
       label: "Antes del contenido principal",
       description: "Slot de checkout del Nube SDK — disponible en todos los themes.",
       selector: null,
+      kind: "sdk",
+      recommended: true,
     },
     {
       id: "after_line_items",
       label: "Después de los ítems del carrito",
       description: "Slot de checkout del Nube SDK.",
       selector: null,
+      kind: "sdk",
     },
   ],
 };
@@ -250,5 +253,6 @@ export function anchorPresetId(location: PlacementLocation, anchor: string | nul
 export function recommendedAnchorPresetId(location: PlacementLocation): string {
   if (location === "pdp") return slotPresetId(DEFAULT_PDP_SLOT_ID);
   if (location === "cart") return slotPresetId(DEFAULT_CART_SLOT_ID);
+  if (location === "checkout") return "before_main_content";
   return "auto";
 }
