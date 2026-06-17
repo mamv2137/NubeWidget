@@ -34,7 +34,10 @@ function resolveAnchorValue(presetId: string, customSelector: string, location: 
     return trimmed || null;
   }
   const preset = ANCHOR_PRESETS[location].find((p) => p.id === presetId);
-  return preset?.selector ?? null;
+  if (!preset) return null;
+  // Nube SDK checkout slots have no CSS selector — store the slot name itself as the anchor.
+  if (preset.kind === "sdk" && preset.selector === null) return preset.id;
+  return preset.selector ?? null;
 }
 
 function AnchorPicker({
