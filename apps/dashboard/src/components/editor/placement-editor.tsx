@@ -71,7 +71,10 @@ function AnchorPicker({
               </div>
               {sdkPresets.map((p) => (
                 <SelectItem key={p.id} value={p.id}>
-                  {p.recommended ? `★ ${p.label}` : p.label}
+                  <span className="flex flex-col gap-0.5">
+                    <span>{p.recommended ? `★ ${p.label}` : p.label}</span>
+                    <span className="font-mono text-[10px] text-[var(--muted-foreground)]">{p.id}</span>
+                  </span>
                 </SelectItem>
               ))}
             </>
@@ -82,7 +85,14 @@ function AnchorPicker({
                 Legacy (data-store / CSS)
               </div>
               {legacyPresets.map((p) => (
-                <SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>
+                <SelectItem key={p.id} value={p.id}>
+                  <span className="flex flex-col gap-0.5">
+                    <span>{p.label}</span>
+                    {p.selector && (
+                      <span className="font-mono text-[10px] text-[var(--muted-foreground)]">{p.selector}</span>
+                    )}
+                  </span>
+                </SelectItem>
               ))}
             </>
           )}
