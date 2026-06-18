@@ -89,10 +89,19 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
 
         {/* Per-item action */}
         {soldOut
-          ? <Button variant="secondary" onClick={() => {}}>Avísame</Button>
+          ? <Button
+              variant="secondary"
+              style={{ borderColor: t.accent, color: t.accent }}
+              onClick={() => {}}
+            >Avísame</Button>
           : <Button
-              variant={isAdded ? "secondary" : "primary"}
+              variant="primary"
               disabled={vid === null || isAdded}
+              style={{
+                backgroundColor: isAdded ? t.muted : t.accent,
+                color: t.accentText,
+                borderColor: isAdded ? t.muted : t.accent,
+              }}
               onClick={() => {
                 if (!vid || isAdded) return;
                 hasError = false;
@@ -141,6 +150,7 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
       {/* Footer CTA */}
       <Button
         variant="primary"
+        style={{ backgroundColor: th.accent, color: th.accentText, borderColor: th.accent }}
         onClick={() => {
           const inStock = products.filter((p) => p.inStock !== false && !added.has(p.id));
           if (!inStock.length) return;
