@@ -14,6 +14,12 @@ export interface SdkTheme {
   colors: SdkThemeColors;
   radius: "none" | "sm" | "md" | "lg" | "xl" | "full";
   spacing: "xs" | "sm" | "md" | "lg" | "xl";
+  shadow?: "none" | "sm" | "md" | "lg";
+  typography?: {
+    fontFamily?: "inherit" | "sans" | "serif" | "mono";
+    headingWeight?: "normal" | "medium" | "semibold" | "bold";
+    bodyWeight?: "normal" | "medium" | "semibold" | "bold";
+  };
 }
 
 export interface SdkVariant {
@@ -86,6 +92,12 @@ const SPACE: Record<string, number> = {
 const SPACE_SM: Record<string, number> = {
   xs: 6, sm: 8, md: 12, lg: 16, xl: 20,
 };
+const SHADOW: Record<string, string> = {
+  none: "none",
+  sm: "0 1px 2px rgba(0,0,0,.08)",
+  md: "0 4px 12px rgba(0,0,0,.12)",
+  lg: "0 10px 30px rgba(0,0,0,.18)",
+};
 
 export interface ResolvedTheme {
   bg: string;
@@ -99,6 +111,9 @@ export interface ResolvedTheme {
   radiusSm: number;
   space: number;
   spaceSm: number;
+  shadow: string;
+  fontFamily: string;
+  headingWeight: string;
 }
 
 const FONT_SIZE: Record<string, string> = {
@@ -154,6 +169,7 @@ export function resolveElementStyle(
 
 export function resolveTheme(t: SdkTheme): ResolvedTheme {
   const c = t.colors;
+  const typo = t.typography;
   return {
     bg:         c.bg,
     surface:    c.surface    ?? c.bg,
@@ -166,5 +182,8 @@ export function resolveTheme(t: SdkTheme): ResolvedTheme {
     radiusSm:   RADIUS_SM[t.radius] ?? 5,
     space:      SPACE[t.spacing]    ?? 16,
     spaceSm:    SPACE_SM[t.spacing] ?? 12,
+    shadow:     SHADOW[t.shadow ?? "sm"] ?? SHADOW.sm,
+    fontFamily: FONT_FAMILY[typo?.fontFamily ?? "inherit"] ?? "inherit",
+    headingWeight: FONT_WEIGHT[typo?.headingWeight ?? "bold"] ?? "700",
   };
 }

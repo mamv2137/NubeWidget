@@ -6,12 +6,10 @@ import {
 } from "./types";
 
 const DEFAULT_SLOT = "before_main_content";
+const SUCCESS = "#1f9d55";
 
-function firstVariantId(p: SdkProduct): number | null {
-  const first = p.variants?.[0];
-  if (!first?.id) return null;
-  const n = parseInt(first.id, 10);
-  return Number.isFinite(n) && n > 0 ? n : null;
+function px(n: number): `${number}px` {
+  return `${n}px`;
 }
 
 function fmtPrice(raw: string | undefined): string {
@@ -27,6 +25,7 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
   const slot = (block.anchor ?? DEFAULT_SLOT) as UISlot;
   const th = resolveTheme(block.theme);
   const el = block.element_styles as SdkElementStyles | undefined;
+  const compact = block.structural_variant === "compact";
 
   const added = new Set<string>();
   const selectedVariants = new Map<string, string>(
@@ -41,67 +40,142 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
     return Number.isFinite(n) && n > 0 ? n : null;
   }
 
-  function productRow(p: SdkProduct, t: ResolvedTheme) {
+  function productRow(p: SdkProduct, t: ResolvedTheme, index: number) {
     const vid = resolveVariantId(p);
     const isAdded = added.has(p.id);
     const soldOut = p.inStock === false;
     const hasVariants = p.variants && p.variants.length > 1;
     const currentVariantId = selectedVariants.get(p.id) ?? p.variants?.[0]?.id ?? "";
+    const addSize = compact ? 40 : 44;
+    const thumbSize = compact ? 52 : 66;
 
-    // Layer 3 defaults for this element, then layer 4 overrides win
-    const cardStyle = resolveElementStyle("card", el, { backgroundColor: t.surface }, t);
-    const addBtnStyle = resolveElementStyle("add-btn", el, {
-      backgroundColor: isAdded ? t.muted : t.accent,
-      color: t.accentText,
-      borderColor: isAdded ? t.muted : t.accent,
+    const cardStyle = resolveElementStyle("card", el, {
+      backgroundColor: t.bg,
+      ...(compact
+        ? { padding: "13px 4px" }
+        : {
+            border: `1px solid ${t.border}`,
+            borderRadius: px(Math.round(t.radius * 0.8)),
+            padding: "14px",
+          }),
     }, t);
+
+    const addBtnStyle = resolveElementStyle("add-btn", el, {
+      backgroundColor: isAdded ? SUCCESS : t.accent,
+      color: t.accentText,
+      border: `1px solid ${isAdded ? SUCCESS : t.border}`,
+      borderRadius: px(Math.round(t.radius * 0.55)),
+      width: px(addSize),
+      height: px(addSize),
+      minWidth: px(addSize),
+      padding: "0",
+      fontWeight: "700",
+      fontSize: "18px",
+    }, t);
+
+    const variantSelectStyle = {
+      fontSize: "12px",
+      fontWeight: "600",
+      color: t.text,
+      backgroundColor: t.bg,
+      border: `1px solid ${t.border}`,
+      borderRadius: px(Math.round(t.radius * 0.45)),
+      padding: "6px 28px 6px 11px",
+    };
 
     return (
       <Box
         key={p.id}
         direction="row"
         alignItems="center"
-        gap="12px"
-        padding={t.spaceSm}
-        background={cardStyle.backgroundColor ?? t.surface}
-        borderRadius={t.radiusSm}
+        gap={compact ? "13px" : "15px"}
+        style={{
+          ...cardStyle,
+          ...(compact && index > 0
+            ? { borderTop: `1px solid ${t.border}` }
+            : {}),
+          ...(soldOut ? { opacity: "0.55" } : {}),
+        }}
       >
         {p.image
-          ? <Image src={p.image} alt={p.title ?? ""} width="60px" height="60px" />
-          : <Box width="60px" height="60px" background={t.border} borderRadius={t.radiusSm}><Text color="transparent"> </Text></Box>}
+          ? <Box
+              width={px(thumbSize)}
+              height={px(thumbSize)}
+              style={{ flex: "none", borderRadius: px(Math.round(t.radius * 0.55)), overflow: "hidden" }}
+            >
+              <Image src={p.image} alt={p.title ?? ""} width={px(thumbSize)} height={px(thumbSize)} />
+            </Box>
+          : <Box
+              width={px(thumbSize)}
+              height={px(thumbSize)}
+              background={t.surface}
+              borderRadius={px(Math.round(t.radius * 0.55))}
+              style={{ flex: "none" }}
+            >
+              <Text color="transparent"> </Text>
+            </Box>}
 
-        <Box direction="col" gap="4px">
-          <Text color={t.text} modifiers={["bold"]}>{p.title ?? p.id}</Text>
-          <Box direction="row" gap="8px" alignItems="center">
-            {p.price ? <Text color={t.text}>{fmtPrice(p.price)}</Text> : <Fragment />}
-            {p.oldPrice ? <Text color={t.muted}>{fmtPrice(p.oldPrice)}</Text> : <Fragment />}
+        <Box direction="col" gap="5px" style={{ flex: "1", minWidth: "0" }}>
+          <Text
+            modifiers={["bold"]}
+            style={{ color: t.text, fontSize: compact ? "14px" : "15px", fontWeight: "600", lineHeight: "1.25" }}
+          >{p.title ?? p.id}</Text>
+
+          <Box direction="row" gap="10px" alignItems="center" style={{ flexWrap: "wrap" }}>
+            {(p.price || p.oldPrice)
+              ? <Box direction="row" gap="8px" alignItems="center">
+                  {p.price
+                    ? <Text style={{ color: t.text, fontWeight: "700", fontSize: compact ? "14px" : "16px" }}>
+                        {fmtPrice(p.price)}
+                      </Text>
+                    : <Fragment />}
+                  {p.oldPrice
+                    ? <Text style={{ color: t.muted, fontSize: "12px", textDecoration: "line-through" }}>
+                        {fmtPrice(p.oldPrice)}
+                      </Text>
+                    : <Fragment />}
+                </Box>
+              : <Fragment />}
+            {soldOut
+              ? <Text style={{ color: t.muted, fontSize: "11px", fontWeight: "700", textTransform: "uppercase" }}>
+                  Sin stock
+                </Text>
+              : hasVariants
+                ? <Select
+                    name={`variant-${p.id}`}
+                    label=""
+                    value={currentVariantId}
+                    options={(p.variants ?? []).map((v) => ({ label: v.label, value: v.id }))}
+                    style={{ select: variantSelectStyle }}
+                    onChange={({ value }) => {
+                      if (value) selectedVariants.set(p.id, value);
+                      rerender();
+                    }}
+                  />
+                : <Fragment />}
           </Box>
-          {soldOut ? <Text color={t.muted} modifiers={["uppercase"]}>Sin stock</Text> : <Fragment />}
-          {hasVariants && !soldOut
-            ? <Select
-                name={`variant-${p.id}`}
-                label=""
-                value={currentVariantId}
-                options={(p.variants ?? []).map((v) => ({ label: v.label, value: v.id }))}
-                onChange={({ value }) => {
-                  if (value) selectedVariants.set(p.id, value);
-                  rerender();
-                }}
-              />
-            : <Fragment />}
         </Box>
-
-        <Box><Text color="transparent"> </Text></Box>
 
         {soldOut
           ? <Button
-              variant="secondary"
-              style={{ borderColor: t.accent, color: t.accent }}
+              variant="transparent"
+              style={{
+                border: `1px dashed ${t.border}`,
+                backgroundColor: t.surface,
+                color: t.accent,
+                borderRadius: px(Math.round(t.radius * 0.55)),
+                height: px(addSize),
+                padding: "0 14px",
+                fontSize: "12.5px",
+                fontWeight: "700",
+                whiteSpace: "nowrap",
+              }}
               onClick={() => {}}
             >Avísame</Button>
           : <Button
-              variant="primary"
+              variant="transparent"
               disabled={vid === null || isAdded}
+              ariaLabel={`Agregar ${p.title ?? p.id}`}
               style={addBtnStyle}
               onClick={() => {
                 if (!vid || isAdded) return;
@@ -118,76 +192,100 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
   }
 
   const view = (_state: NubeSDKState) => {
-    // Resolve all editable elements (layer 3 defaults + layer 4 overrides)
-    const containerStyle = resolveElementStyle("container", el, { backgroundColor: th.bg }, th);
-    const eyebrowStyle  = resolveElementStyle("eyebrow",   el, { color: th.muted }, th);
-    const titleStyle    = resolveElementStyle("title",     el, { color: th.text }, th);
-    const discountStyle = resolveElementStyle("discount",  el, { backgroundColor: th.accent, color: th.accentText }, th);
-    const ctaStyle      = resolveElementStyle("cta",       el, { backgroundColor: th.accent, color: th.accentText, borderColor: th.accent }, th);
+    const containerStyle = resolveElementStyle("container", el, {
+      backgroundColor: th.bg,
+      color: th.text,
+      border: `1px solid ${th.border}`,
+      borderRadius: px(th.radius),
+      boxShadow: th.shadow,
+      padding: px(th.space),
+      fontFamily: th.fontFamily,
+      fontSize: "14px",
+      lineHeight: "1.5",
+    }, th);
+
+    const eyebrowStyle = resolveElementStyle("eyebrow", el, {
+      color: th.accent,
+      fontSize: "11px",
+      fontWeight: "700",
+      letterSpacing: "0.12em",
+      textTransform: "uppercase",
+    }, th);
+
+    const titleStyle = resolveElementStyle("title", el, {
+      color: th.text,
+      fontSize: "20px",
+      fontWeight: th.headingWeight,
+      lineHeight: "1.15",
+      letterSpacing: "-0.02em",
+    }, th);
+
+    const discountStyle = resolveElementStyle("discount", el, {
+      backgroundColor: th.accent,
+      color: th.accentText,
+      borderRadius: px(th.radiusSm),
+      padding: "2px 8px",
+      fontSize: "12px",
+      fontWeight: "600",
+    }, th);
+
+    const ctaStyle = resolveElementStyle("cta", el, {
+      backgroundColor: th.accent,
+      color: th.accentText,
+      border: `1px solid ${th.accent}`,
+      borderRadius: px(th.radius),
+      fontWeight: "700",
+      padding: "10px 14px",
+      fontSize: "14px",
+    }, th);
 
     return (
-      <Box
-        direction="col"
-        gap="10px"
-        padding={th.space}
-        background={containerStyle.backgroundColor ?? th.bg}
-        borderRadius={th.radius}
-      >
-        {/* Header: eyebrow + discount chip */}
-        <Box direction="row" justifyContent="space-between" alignItems="center">
-          {cfg.eyebrow
-            ? <Text
-                color={eyebrowStyle.color ?? th.muted}
-                modifiers={["uppercase", "bold"]}
-                style={eyebrowStyle}
-              >{cfg.eyebrow}</Text>
-            : <Text color="transparent"> </Text>}
+      <Box direction="col" gap="10px" style={containerStyle}>
+        <Box direction="row" justifyContent="space-between" alignItems="start" gap="14px">
+          <Box direction="col" gap="6px" style={{ minWidth: "0" }}>
+            {cfg.eyebrow
+              ? <Text modifiers={["uppercase", "bold"]} style={eyebrowStyle}>{cfg.eyebrow}</Text>
+              : <Fragment />}
+            <Text style={titleStyle}>{cfg.title ?? "Sumá a tu compra"}</Text>
+          </Box>
           {cfg.discountLabel
-            ? <Box
-                background={discountStyle.backgroundColor ?? th.accent}
-                borderRadius={th.radiusSm}
-                padding="4px"
-                style={discountStyle}
-              >
-                <Text color={discountStyle.color ?? th.accentText} modifiers={["bold"]}>
-                  {cfg.discountLabel}
-                </Text>
-              </Box>
+            ? <Text modifiers={["bold"]} style={{ ...discountStyle, alignSelf: "flex-start" }}>
+                {cfg.discountLabel}
+              </Text>
             : <Fragment />}
         </Box>
 
-        <Text
-          heading={3}
-          color={titleStyle.color ?? th.text}
-          style={titleStyle}
-        >{cfg.title ?? "Sumá a tu compra"}</Text>
-
-        <Box direction="col" gap="8px">
-          <Fragment>{products.map((p) => productRow(p, th))}</Fragment>
+        <Box direction="col" gap={compact ? "0px" : "11px"}>
+          <Fragment>{products.map((p, i) => productRow(p, th, i))}</Fragment>
         </Box>
 
         {hasError
-          ? <Text color="#c0392b">No se pudo agregar. Intentá de nuevo.</Text>
+          ? <Text style={{ color: "#c0392b" }}>No se pudo agregar. Intentá de nuevo.</Text>
           : <Fragment />}
 
-        <Button
-          variant="primary"
-          style={ctaStyle}
-          onClick={() => {
-            const inStock = products.filter((p) => p.inStock !== false && !added.has(p.id));
-            if (!inStock.length) return;
-            hasError = false;
-            for (const p of inStock) {
-              const vid = resolveVariantId(p);
-              if (!vid) continue;
-              nube.send("cart:add", () => ({
-                cart: { items: [{ variant_id: vid, quantity: 1 }] },
-              }));
-            }
-          }}
+        <Box
+          direction="row"
+          style={{ paddingTop: "14px", borderTop: `1px solid ${th.border}`, justifyContent: "flex-end" }}
         >
-          {cfg.ctaText ?? "Agregar seleccionados"}
-        </Button>
+          <Button
+            variant="transparent"
+            style={ctaStyle}
+            onClick={() => {
+              const inStock = products.filter((p) => p.inStock !== false && !added.has(p.id));
+              if (!inStock.length) return;
+              hasError = false;
+              for (const p of inStock) {
+                const vid = resolveVariantId(p);
+                if (!vid) continue;
+                nube.send("cart:add", () => ({
+                  cart: { items: [{ variant_id: vid, quantity: 1 }] },
+                }));
+              }
+            }}
+          >
+            {cfg.ctaText ?? "Agregar seleccionados"}
+          </Button>
+        </Box>
       </Box>
     );
   };
