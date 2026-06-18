@@ -1,6 +1,9 @@
 import { Box, Button, Fragment, Image, Select, Text } from "@tiendanube/nube-sdk-jsx";
 import type { NubeSDK, NubeSDKState, UISlot } from "@tiendanube/nube-sdk-types";
-import { resolveTheme, type SdkBlock, type SdkProduct, type CrossSellConfig, type ResolvedTheme } from "./types";
+import {
+  resolveTheme, resolveElementStyle,
+  type SdkBlock, type SdkProduct, type CrossSellConfig, type ResolvedTheme, type SdkElementStyles,
+} from "./types";
 
 const DEFAULT_SLOT = "before_main_content";
 
@@ -23,18 +26,16 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
   const products = cfg.products ?? [];
   const slot = (block.anchor ?? DEFAULT_SLOT) as UISlot;
   const th = resolveTheme(block.theme);
+  const el = block.element_styles as SdkElementStyles | undefined;
 
   const added = new Set<string>();
-  // Track selected variant per product (defaults to first)
   const selectedVariants = new Map<string, string>(
     products.map((p) => [p.id, p.variants?.[0]?.id ?? ""])
   );
   let hasError = false;
 
   function resolveVariantId(p: SdkProduct): number | null {
-    const selectedId = selectedVariants.get(p.id) ?? "";
-    // Try the currently selected variant first, fall back to first
-    const vid = selectedId || p.variants?.[0]?.id;
+    const vid = selectedVariants.get(p.id) || p.variants?.[0]?.id;
     if (!vid) return null;
     const n = parseInt(vid, 10);
     return Number.isFinite(n) && n > 0 ? n : null;
@@ -47,6 +48,14 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
     const hasVariants = p.variants && p.variants.length > 1;
     const currentVariantId = selectedVariants.get(p.id) ?? p.variants?.[0]?.id ?? "";
 
+    // Layer 3 defaults for this element, then layer 4 overrides win
+    const cardStyle = resolveElementStyle("card", el, { backgroundColor: t.surface }, t);
+    const addBtnStyle = resolveElementStyle("add-btn", el, {
+      backgroundColor: isAdded ? t.muted : t.accent,
+      color: t.accentText,
+      borderColor: isAdded ? t.muted : t.accent,
+    }, t);
+
     return (
       <Box
         key={p.id}
@@ -54,15 +63,13 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
         alignItems="center"
         gap="12px"
         padding={t.spaceSm}
-        background={t.surface}
+        background={cardStyle.backgroundColor ?? t.surface}
         borderRadius={t.radiusSm}
       >
-        {/* Thumbnail */}
         {p.image
           ? <Image src={p.image} alt={p.title ?? ""} width="60px" height="60px" />
           : <Box width="60px" height="60px" background={t.border} borderRadius={t.radiusSm}><Text color="transparent"> </Text></Box>}
 
-        {/* Info */}
         <Box direction="col" gap="4px">
           <Text color={t.text} modifiers={["bold"]}>{p.title ?? p.id}</Text>
           <Box direction="row" gap="8px" alignItems="center">
@@ -84,10 +91,8 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
             : <Fragment />}
         </Box>
 
-        {/* Spacer */}
         <Box><Text color="transparent"> </Text></Box>
 
-        {/* Per-item action */}
         {soldOut
           ? <Button
               variant="secondary"
@@ -97,11 +102,7 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
           : <Button
               variant="primary"
               disabled={vid === null || isAdded}
-              style={{
-                backgroundColor: isAdded ? t.muted : t.accent,
-                color: t.accentText,
-                borderColor: isAdded ? t.muted : t.accent,
-              }}
+              style={addBtnStyle}
               onClick={() => {
                 if (!vid || isAdded) return;
                 hasError = false;
@@ -116,74 +117,89 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
     );
   }
 
-  const view = (_state: NubeSDKState) => (
-    <Box
-      direction="col"
-      gap="10px"
-      padding={th.space}
-      background={th.bg}
-      borderRadius={th.radius}
-    >
-      {/* Header row: eyebrow + discount chip */}
-      <Box direction="row" justifyContent="space-between" alignItems="center">
-        {cfg.eyebrow
-          ? <Text color={th.muted} modifiers={["uppercase", "bold"]}>{cfg.eyebrow}</Text>
-          : <Text color="transparent"> </Text>}
-        {cfg.discountLabel
-          ? <Box background={th.accent} borderRadius={th.radiusSm} padding="4px">
-              <Text color={th.accentText} modifiers={["bold"]}>{cfg.discountLabel}</Text>
-            </Box>
-          : <Fragment />}
-      </Box>
+  const view = (_state: NubeSDKState) => {
+    // Resolve all editable elements (layer 3 defaults + layer 4 overrides)
+    const containerStyle = resolveElementStyle("container", el, { backgroundColor: th.bg }, th);
+    const eyebrowStyle  = resolveElementStyle("eyebrow",   el, { color: th.muted }, th);
+    const titleStyle    = resolveElementStyle("title",     el, { color: th.text }, th);
+    const discountStyle = resolveElementStyle("discount",  el, { backgroundColor: th.accent, color: th.accentText }, th);
+    const ctaStyle      = resolveElementStyle("cta",       el, { backgroundColor: th.accent, color: th.accentText, borderColor: th.accent }, th);
 
-      <Text heading={3} color={th.text}>{cfg.title ?? "Sumá a tu compra"}</Text>
-
-      {/* Product rows */}
-      <Box direction="col" gap="8px">
-        <Fragment>{products.map((p) => productRow(p, th))}</Fragment>
-      </Box>
-
-      {hasError
-        ? <Text color="#c0392b">No se pudo agregar. Intentá de nuevo.</Text>
-        : <Fragment />}
-
-      {/* Footer CTA */}
-      <Button
-        variant="primary"
-        style={{ backgroundColor: th.accent, color: th.accentText, borderColor: th.accent }}
-        onClick={() => {
-          const inStock = products.filter((p) => p.inStock !== false && !added.has(p.id));
-          if (!inStock.length) return;
-          hasError = false;
-          for (const p of inStock) {
-            const vid = resolveVariantId(p);
-            if (!vid) continue;
-            nube.send("cart:add", () => ({
-              cart: { items: [{ variant_id: vid, quantity: 1 }] },
-            }));
-          }
-        }}
+    return (
+      <Box
+        direction="col"
+        gap="10px"
+        padding={th.space}
+        background={containerStyle.backgroundColor ?? th.bg}
+        borderRadius={th.radius}
       >
-        {cfg.ctaText ?? "Agregar seleccionados"}
-      </Button>
-    </Box>
-  );
+        {/* Header: eyebrow + discount chip */}
+        <Box direction="row" justifyContent="space-between" alignItems="center">
+          {cfg.eyebrow
+            ? <Text
+                color={eyebrowStyle.color ?? th.muted}
+                modifiers={["uppercase", "bold"]}
+                style={eyebrowStyle}
+              >{cfg.eyebrow}</Text>
+            : <Text color="transparent"> </Text>}
+          {cfg.discountLabel
+            ? <Box
+                background={discountStyle.backgroundColor ?? th.accent}
+                borderRadius={th.radiusSm}
+                padding="4px"
+                style={discountStyle}
+              >
+                <Text color={discountStyle.color ?? th.accentText} modifiers={["bold"]}>
+                  {cfg.discountLabel}
+                </Text>
+              </Box>
+            : <Fragment />}
+        </Box>
 
-  // hoisted so onChange can call it
+        <Text
+          heading={3}
+          color={titleStyle.color ?? th.text}
+          style={titleStyle}
+        >{cfg.title ?? "Sumá a tu compra"}</Text>
+
+        <Box direction="col" gap="8px">
+          <Fragment>{products.map((p) => productRow(p, th))}</Fragment>
+        </Box>
+
+        {hasError
+          ? <Text color="#c0392b">No se pudo agregar. Intentá de nuevo.</Text>
+          : <Fragment />}
+
+        <Button
+          variant="primary"
+          style={ctaStyle}
+          onClick={() => {
+            const inStock = products.filter((p) => p.inStock !== false && !added.has(p.id));
+            if (!inStock.length) return;
+            hasError = false;
+            for (const p of inStock) {
+              const vid = resolveVariantId(p);
+              if (!vid) continue;
+              nube.send("cart:add", () => ({
+                cart: { items: [{ variant_id: vid, quantity: 1 }] },
+              }));
+            }
+          }}
+        >
+          {cfg.ctaText ?? "Agregar seleccionados"}
+        </Button>
+      </Box>
+    );
+  };
+
   function rerender() {
     nube.render(slot, view(nube.getState()));
   }
 
   rerender();
 
-  nube.on("cart:add:success", () => {
-    hasError = false;
-    rerender();
-  });
-  nube.on("cart:add:fail", () => {
-    hasError = true;
-    rerender();
-  });
+  nube.on("cart:add:success", () => { hasError = false; rerender(); });
+  nube.on("cart:add:fail",    () => { hasError = true;  rerender(); });
   nube.on("cart:update", (state) => {
     const cartProductIds = new Set(state.cart.items.map((i) => String(i.product_id)));
     products.forEach((p) => { if (cartProductIds.has(p.id)) added.add(p.id); });

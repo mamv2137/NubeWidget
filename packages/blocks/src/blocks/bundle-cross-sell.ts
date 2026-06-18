@@ -49,10 +49,13 @@ export const bundleCrossSell: BlockDefinition<BundleCrossSellConfig> = {
     { value: "compact", label: "Compacto" },
   ],
   editableElements: [
+    { id: "container", label: "Fondo del widget" },
     { id: "eyebrow", label: "Antetítulo" },
     { id: "title", label: "Título" },
     { id: "discount", label: "Etiqueta de descuento" },
-    { id: "cta", label: "Botón (CTA)" },
+    { id: "card", label: "Tarjeta de producto" },
+    { id: "cta", label: "Botón principal" },
+    { id: "add-btn", label: "Botón agregar (+)" },
   ],
   emittedEvents: ["block_viewed", "block_clicked", "assisted_add_to_cart"],
   presets: [

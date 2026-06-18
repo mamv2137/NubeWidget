@@ -39,6 +39,21 @@ export interface CrossSellConfig {
   products?: SdkProduct[];
 }
 
+/** Mirrors contracts/src/style.ts StyleProps — no Zod at runtime. */
+export interface SdkStyleProps {
+  textAlign?: "left" | "center" | "right";
+  fontFamily?: "inherit" | "sans" | "serif" | "mono";
+  fontSize?: "xs" | "sm" | "base" | "lg" | "xl" | "2xl";
+  fontWeight?: "normal" | "medium" | "semibold" | "bold";
+  /** Hex color or brand role ref ("accent", "text", "bg", "surface", "muted", "border", "accentText") */
+  textColor?: string;
+  /** Hex color, role ref, or "transparent" */
+  background?: string;
+}
+
+/** Sparse per-element overrides keyed by stable atom id (same ids as storefront). */
+export type SdkElementStyles = Record<string, SdkStyleProps>;
+
 export interface SdkBlock {
   instance_id: string;
   definition_key: string;
@@ -47,6 +62,8 @@ export interface SdkBlock {
   anchor?: string | null;
   theme: SdkTheme;
   config: Record<string, unknown>;
+  /** Layer-4 per-element overrides — always win over the resolved theme. */
+  element_styles?: SdkElementStyles;
 }
 
 export interface SdkConfigResponse {
@@ -82,6 +99,57 @@ export interface ResolvedTheme {
   radiusSm: number;
   space: number;
   spaceSm: number;
+}
+
+const FONT_SIZE: Record<string, string> = {
+  xs: "0.75rem", sm: "0.875rem", base: "1rem",
+  lg: "1.125rem", xl: "1.25rem", "2xl": "1.5rem",
+};
+const FONT_WEIGHT: Record<string, string> = {
+  normal: "400", medium: "500", semibold: "600", bold: "700",
+};
+const FONT_FAMILY: Record<string, string> = {
+  inherit: "inherit",
+  sans: "ui-sans-serif, system-ui, sans-serif",
+  serif: "Georgia, 'Times New Roman', serif",
+  mono: "ui-monospace, SFMono-Regular, Menlo, monospace",
+};
+
+/** Resolves a brand role ref ("accent", "text", etc.) against the concrete theme values.
+ *  In the SDK runtime there are no CSS vars — everything must be a concrete value. */
+function resolveColorValue(val: string, th: ResolvedTheme): string {
+  const roles: Record<string, string> = {
+    accent: th.accent, accentText: th.accentText, text: th.text,
+    bg: th.bg, surface: th.surface, muted: th.muted, border: th.border,
+  };
+  return roles[val] ?? val;
+}
+
+/**
+ * Merges layer-3 (resolved theme default) with layer-4 (per-element override).
+ * Layer 4 always wins. Returns a CSS-compatible style object for an SDK component's `style` prop.
+ *
+ * @param elementId  - stable atom id (e.g. "cta", "title", "container")
+ * @param overrides  - element_styles map from the block (may be undefined)
+ * @param base       - layer-3 defaults (the theme-derived style for this element)
+ * @param th         - resolved theme (needed to dereference role refs in overrides)
+ */
+export function resolveElementStyle(
+  elementId: string,
+  overrides: SdkElementStyles | undefined,
+  base: Record<string, string>,
+  th: ResolvedTheme,
+): Record<string, string> {
+  const override = overrides?.[elementId];
+  if (!override) return base;
+  const merged = { ...base };
+  if (override.background) merged.backgroundColor = resolveColorValue(override.background, th);
+  if (override.textColor) merged.color = resolveColorValue(override.textColor, th);
+  if (override.fontWeight) merged.fontWeight = FONT_WEIGHT[override.fontWeight] ?? override.fontWeight;
+  if (override.fontSize) merged.fontSize = FONT_SIZE[override.fontSize] ?? override.fontSize;
+  if (override.fontFamily) merged.fontFamily = FONT_FAMILY[override.fontFamily] ?? override.fontFamily;
+  if (override.textAlign) merged.textAlign = override.textAlign;
+  return merged;
 }
 
 export function resolveTheme(t: SdkTheme): ResolvedTheme {
