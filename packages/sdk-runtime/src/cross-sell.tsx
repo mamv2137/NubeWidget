@@ -1,4 +1,4 @@
-import { Box, Button, Fragment, Image, Text } from "@tiendanube/nube-sdk-jsx";
+import { Box, Button, Fragment, Image, Select, Text } from "@tiendanube/nube-sdk-jsx";
 import type { NubeSDK, NubeSDKState, UISlot } from "@tiendanube/nube-sdk-types";
 import { resolveTheme, type SdkBlock, type SdkProduct, type CrossSellConfig, type ResolvedTheme } from "./types";
 
@@ -23,13 +23,29 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
   const products = cfg.products ?? [];
   const slot = (block.anchor ?? DEFAULT_SLOT) as UISlot;
   const th = resolveTheme(block.theme);
+
   const added = new Set<string>();
+  // Track selected variant per product (defaults to first)
+  const selectedVariants = new Map<string, string>(
+    products.map((p) => [p.id, p.variants?.[0]?.id ?? ""])
+  );
   let hasError = false;
 
+  function resolveVariantId(p: SdkProduct): number | null {
+    const selectedId = selectedVariants.get(p.id) ?? "";
+    // Try the currently selected variant first, fall back to first
+    const vid = selectedId || p.variants?.[0]?.id;
+    if (!vid) return null;
+    const n = parseInt(vid, 10);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+
   function productRow(p: SdkProduct, t: ResolvedTheme) {
-    const vid = firstVariantId(p);
+    const vid = resolveVariantId(p);
     const isAdded = added.has(p.id);
     const soldOut = p.inStock === false;
+    const hasVariants = p.variants && p.variants.length > 1;
+    const currentVariantId = selectedVariants.get(p.id) ?? p.variants?.[0]?.id ?? "";
 
     return (
       <Box
@@ -41,28 +57,37 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
         background={t.surface}
         borderRadius={t.radiusSm}
       >
+        {/* Thumbnail */}
         {p.image
           ? <Image src={p.image} alt={p.title ?? ""} width="60px" height="60px" />
-          : <Box width="60px" height="60px" background={t.border} borderRadius={t.radiusSm} />}
+          : <Box width="60px" height="60px" background={t.border} borderRadius={t.radiusSm}><Text color="transparent"> </Text></Box>}
 
-        <Box direction="col" gap="3px">
+        {/* Info */}
+        <Box direction="col" gap="4px">
           <Text color={t.text} modifiers={["bold"]}>{p.title ?? p.id}</Text>
           <Box direction="row" gap="8px" alignItems="center">
-            {p.price
-              ? <Text color={t.text}>{fmtPrice(p.price)}</Text>
-              : <Fragment />}
-            {p.oldPrice
-              ? <Text color={t.muted}>{fmtPrice(p.oldPrice)}</Text>
-              : <Fragment />}
+            {p.price ? <Text color={t.text}>{fmtPrice(p.price)}</Text> : <Fragment />}
+            {p.oldPrice ? <Text color={t.muted}>{fmtPrice(p.oldPrice)}</Text> : <Fragment />}
           </Box>
-          {soldOut
-            ? <Text color={t.muted} modifiers={["uppercase"]}>Sin stock</Text>
+          {soldOut ? <Text color={t.muted} modifiers={["uppercase"]}>Sin stock</Text> : <Fragment />}
+          {hasVariants && !soldOut
+            ? <Select
+                name={`variant-${p.id}`}
+                label=""
+                value={currentVariantId}
+                options={(p.variants ?? []).map((v) => ({ label: v.label, value: v.id }))}
+                onChange={({ value }) => {
+                  if (value) selectedVariants.set(p.id, value);
+                  rerender();
+                }}
+              />
             : <Fragment />}
         </Box>
 
-        {/* Spacer — pushes action to the right */}
+        {/* Spacer */}
         <Box><Text color="transparent"> </Text></Box>
 
+        {/* Per-item action */}
         {soldOut
           ? <Button variant="secondary" onClick={() => {}}>Avísame</Button>
           : <Button
@@ -76,7 +101,7 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
                 }));
               }}
             >
-              {isAdded ? "✓ Agregado" : cfg.ctaText ?? "Agregar"}
+              {isAdded ? "✓" : "+"}
             </Button>}
       </Box>
     );
@@ -90,11 +115,21 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
       background={th.bg}
       borderRadius={th.radius}
     >
-      {cfg.eyebrow
-        ? <Text color={th.muted} modifiers={["uppercase", "bold"]}>{cfg.eyebrow}</Text>
-        : <Fragment />}
+      {/* Header row: eyebrow + discount chip */}
+      <Box direction="row" justifyContent="space-between" alignItems="center">
+        {cfg.eyebrow
+          ? <Text color={th.muted} modifiers={["uppercase", "bold"]}>{cfg.eyebrow}</Text>
+          : <Text color="transparent"> </Text>}
+        {cfg.discountLabel
+          ? <Box background={th.accent} borderRadius={th.radiusSm} padding="4px">
+              <Text color={th.accentText} modifiers={["bold"]}>{cfg.discountLabel}</Text>
+            </Box>
+          : <Fragment />}
+      </Box>
+
       <Text heading={3} color={th.text}>{cfg.title ?? "Sumá a tu compra"}</Text>
 
+      {/* Product rows */}
       <Box direction="col" gap="8px">
         <Fragment>{products.map((p) => productRow(p, th))}</Fragment>
       </Box>
@@ -102,10 +137,33 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
       {hasError
         ? <Text color="#c0392b">No se pudo agregar. Intentá de nuevo.</Text>
         : <Fragment />}
+
+      {/* Footer CTA */}
+      <Button
+        variant="primary"
+        onClick={() => {
+          const inStock = products.filter((p) => p.inStock !== false && !added.has(p.id));
+          if (!inStock.length) return;
+          hasError = false;
+          for (const p of inStock) {
+            const vid = resolveVariantId(p);
+            if (!vid) continue;
+            nube.send("cart:add", () => ({
+              cart: { items: [{ variant_id: vid, quantity: 1 }] },
+            }));
+          }
+        }}
+      >
+        {cfg.ctaText ?? "Agregar seleccionados"}
+      </Button>
     </Box>
   );
 
-  const rerender = () => nube.render(slot, view(nube.getState()));
+  // hoisted so onChange can call it
+  function rerender() {
+    nube.render(slot, view(nube.getState()));
+  }
+
   rerender();
 
   nube.on("cart:add:success", () => {
