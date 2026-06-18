@@ -1,7 +1,7 @@
 import { Box, Button, Fragment, Image, Select, Text } from "@tiendanube/nube-sdk-jsx";
 import type { NubeSDK, NubeSDKState, UISlot } from "@tiendanube/nube-sdk-types";
 import {
-  resolveTheme, resolveElementStyle,
+  resolveTheme, resolveElementStyle, resolveElementHoverStyle, sdkStyleWithHover,
   type SdkBlock, type SdkProduct, type CrossSellConfig, type ResolvedTheme, type SdkElementStyles,
 } from "./types";
 
@@ -60,6 +60,8 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
           }),
     }, t);
 
+    const cardHover = resolveElementHoverStyle("card", el, t);
+
     const addBtnStyle = resolveElementStyle("add-btn", el, {
       backgroundColor: isAdded ? SUCCESS : t.accent,
       color: t.accentText,
@@ -71,7 +73,9 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
       padding: "0",
       fontWeight: "700",
       fontSize: "18px",
+      transition: "background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.18s ease",
     }, t);
+    const addBtnHover = resolveElementHoverStyle("add-btn", el, t);
 
     const variantSelectStyle = {
       fontSize: "12px",
@@ -90,11 +94,12 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
         alignItems="center"
         gap={compact ? "13px" : "15px"}
         style={{
-          ...cardStyle,
+          ...sdkStyleWithHover(cardStyle, cardHover),
           ...(compact && index > 0
             ? { borderTop: `1px solid ${t.border}` }
             : {}),
           ...(soldOut ? { opacity: "0.55" } : {}),
+          ...(!compact ? { transition: "background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.25s ease, transform 0.25s ease" } : {}),
         }}
       >
         {p.image
@@ -176,7 +181,7 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
               variant="transparent"
               disabled={vid === null || isAdded}
               ariaLabel={`Agregar ${p.title ?? p.id}`}
-              style={addBtnStyle}
+              style={sdkStyleWithHover(addBtnStyle, addBtnHover) as Record<string, string>}
               onClick={() => {
                 if (!vid || isAdded) return;
                 hasError = false;
@@ -237,7 +242,9 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
       fontWeight: "700",
       padding: "10px 14px",
       fontSize: "14px",
+      transition: "background-color 0.2s ease, color 0.2s ease, filter 0.2s ease",
     }, th);
+    const ctaHover = resolveElementHoverStyle("cta", el, th);
 
     return (
       <Box direction="col" gap="10px" style={containerStyle}>
@@ -269,7 +276,7 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
         >
           <Button
             variant="transparent"
-            style={ctaStyle}
+            style={sdkStyleWithHover(ctaStyle, ctaHover) as Record<string, string>}
             onClick={() => {
               const inStock = products.filter((p) => p.inStock !== false && !added.has(p.id));
               if (!inStock.length) return;

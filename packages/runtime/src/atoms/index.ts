@@ -8,7 +8,7 @@ import { atom, type AtomOpts } from "./atom";
  */
 
 export { atom, type AtomOpts } from "./atom";
-export { styleToCss, resolveColor } from "./style-css";
+export { styleToCss, styleToHoverVars, resolveColor } from "./style-css";
 
 type Common = { atomId: string; overrides?: ElementStyles; style?: StyleProps; class?: string };
 

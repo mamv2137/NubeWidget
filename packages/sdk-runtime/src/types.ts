@@ -46,6 +46,11 @@ export interface CrossSellConfig {
 }
 
 /** Mirrors contracts/src/style.ts StyleProps — no Zod at runtime. */
+export interface SdkHoverStyleProps {
+  textColor?: string;
+  background?: string;
+}
+
 export interface SdkStyleProps {
   textAlign?: "left" | "center" | "right";
   fontFamily?: "inherit" | "sans" | "serif" | "mono";
@@ -55,6 +60,7 @@ export interface SdkStyleProps {
   textColor?: string;
   /** Hex color, role ref, or "transparent" */
   background?: string;
+  hover?: SdkHoverStyleProps;
 }
 
 /** Sparse per-element overrides keyed by stable atom id (same ids as storefront). */
@@ -165,6 +171,38 @@ export function resolveElementStyle(
   if (override.fontFamily) merged.fontFamily = FONT_FAMILY[override.fontFamily] ?? override.fontFamily;
   if (override.textAlign) merged.textAlign = override.textAlign;
   return merged;
+}
+
+/** Resolves layer-4 hover overrides for an element into concrete CSS values. */
+export function resolveElementHoverStyle(
+  elementId: string,
+  overrides: SdkElementStyles | undefined,
+  th: ResolvedTheme,
+): Record<string, string> {
+  const hover = overrides?.[elementId]?.hover;
+  if (!hover) return {};
+  const merged: Record<string, string> = {};
+  if (hover.background) merged.backgroundColor = resolveColorValue(hover.background, th);
+  if (hover.textColor) merged.color = resolveColorValue(hover.textColor, th);
+  return merged;
+}
+
+/** CSS vars for hosts with matching `:hover` rules, plus nested `&:hover` for Emotion-style renderers. */
+export function sdkStyleWithHover(
+  base: Record<string, string>,
+  hover: Record<string, string>,
+): Record<string, string | Record<string, string>> {
+  const out: Record<string, string | Record<string, string>> = { ...base };
+  if (hover.backgroundColor) out["--nw-hover-bg"] = hover.backgroundColor;
+  if (hover.color) out["--nw-hover-color"] = hover.color;
+  if (hover.backgroundColor || hover.color) out["--nw-hover-filter"] = "none";
+
+  const pseudo: Record<string, string> = {};
+  if (hover.backgroundColor) pseudo.backgroundColor = hover.backgroundColor;
+  if (hover.color) pseudo.color = hover.color;
+  if (Object.keys(pseudo).length > 0) out["&:hover"] = pseudo;
+
+  return out;
 }
 
 export function resolveTheme(t: SdkTheme): ResolvedTheme {

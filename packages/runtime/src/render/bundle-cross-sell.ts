@@ -1,6 +1,7 @@
-import type { RenderableBlock } from "@nube/contracts";
+import type { ElementStyles, RenderableBlock } from "@nube/contracts";
 import { el, type BlockEmit, type RenderFn } from "./dom";
 import { atom, nwBadge, nwButton } from "../atoms";
+import { styleToHoverVars } from "../atoms/style-css";
 
 interface Product {
   id: string;
@@ -55,9 +56,10 @@ function addButton(p: Product, variantSelect: HTMLSelectElement | null, emit: Bl
   return btn;
 }
 
-function productRow(p: Product, emit: BlockEmit): HTMLElement {
+function productRow(p: Product, emit: BlockEmit, overrides: ElementStyles): HTMLElement {
   const sold = p.inStock === false;
   const item = el("div", { class: sold ? "nw-bundle-item sold" : "nw-bundle-item" });
+  Object.assign(item.style, styleToHoverVars(overrides.card ?? {}));
 
   const info = el("div", { class: "nw-bundle-info" }, [
     el("span", { class: "nw-bundle-name", text: p.title || p.id }),
@@ -86,6 +88,7 @@ function productRow(p: Product, emit: BlockEmit): HTMLElement {
     action.addEventListener("click", () => emit("block_clicked", { action: "notify_stock", product_id: p.id }));
   } else {
     action = addButton(p, variantSelect, emit);
+    Object.assign(action.style, styleToHoverVars(overrides["add-btn"] ?? {}));
   }
 
   item.append(thumb(p), info, action);
@@ -114,7 +117,7 @@ export const renderBundleCrossSell: RenderFn = (root: HTMLElement, block: Render
     cfg.discountLabel ? nwBadge({ atomId: "discount", class: "nw-bundle-chip", text: cfg.discountLabel, overrides }) : null,
   ]);
 
-  const list = el("div", { class: "nw-bundle-list" }, products.map((p) => productRow(p, emit)));
+  const list = el("div", { class: "nw-bundle-list" }, products.map((p) => productRow(p, emit, overrides)));
 
   const cta = nwButton({
     atomId: "cta",

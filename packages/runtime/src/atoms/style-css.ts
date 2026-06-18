@@ -46,6 +46,17 @@ export function resolveColor(value: ColorValue): string {
   return ROLES.has(value) ? `var(${ROLE_VAR[value as RoleRef]})` : value;
 }
 
+/** Maps hover overrides to CSS custom properties consumed by widget `:hover` rules in css.ts. */
+export function styleToHoverVars(s: StyleProps): Record<string, string> {
+  const h = s.hover;
+  if (!h) return {};
+  const vars: Record<string, string> = {};
+  if (h.background) vars["--nw-hover-bg"] = h.background === "transparent" ? "transparent" : resolveColor(h.background);
+  if (h.textColor) vars["--nw-hover-color"] = resolveColor(h.textColor);
+  if (h.background || h.textColor) vars["--nw-hover-filter"] = "none";
+  return vars;
+}
+
 export function styleToCss(s: StyleProps): Record<string, string> {
   const css: Record<string, string> = {};
   if (s.textAlign) css.textAlign = s.textAlign;
@@ -54,5 +65,5 @@ export function styleToCss(s: StyleProps): Record<string, string> {
   if (s.fontWeight) css.fontWeight = FONT_WEIGHT[s.fontWeight] ?? "400";
   if (s.textColor) css.color = resolveColor(s.textColor);
   if (s.background) css.background = s.background === "transparent" ? "transparent" : resolveColor(s.background);
-  return css;
+  return { ...css, ...styleToHoverVars(s) };
 }

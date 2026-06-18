@@ -26,6 +26,15 @@ const FontWeight = z.enum(["normal", "medium", "semibold", "bold"]);
 /** Bounded font-size scale (mapped to rem in the runtime). */
 const FontSize = z.enum(["xs", "sm", "base", "lg", "xl", "2xl"]);
 
+/** Bounded hover overrides for interactive atoms (subset of base color surface). */
+export const HoverStyleProps = z
+  .object({
+    textColor: ColorValue.optional(),
+    background: z.union([ColorValue, z.literal("transparent")]).optional(),
+  })
+  .strict();
+export type HoverStyleProps = z.infer<typeof HoverStyleProps>;
+
 /** Bounded, editable visual properties for a single atom (MVP: text + color surface). */
 export const StyleProps = z
   .object({
@@ -35,6 +44,7 @@ export const StyleProps = z
     fontWeight: FontWeight.optional(),
     textColor: ColorValue.optional(),
     background: z.union([ColorValue, z.literal("transparent")]).optional(),
+    hover: HoverStyleProps.optional(),
   })
   .strict();
 export type StyleProps = z.infer<typeof StyleProps>;

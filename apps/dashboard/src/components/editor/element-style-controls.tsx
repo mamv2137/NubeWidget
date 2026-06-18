@@ -71,6 +71,31 @@ export function ElementStyleControls({
 
       <ColorField label="Color de texto" value={value.textColor} onChange={(v) => set("textColor", v as StyleProps["textColor"])} />
       <ColorField label="Fondo" value={value.background} onChange={(v) => set("background", v as StyleProps["background"])} allowTransparent />
+
+      <div className="space-y-3 rounded-md border border-dashed p-3">
+        <p className="text-xs font-medium text-muted-foreground">Hover</p>
+        <ColorField
+          label="Color de texto (hover)"
+          value={value.hover?.textColor}
+          onChange={(v) => {
+            const hover = { ...value.hover };
+            if (v === undefined) delete hover.textColor;
+            else hover.textColor = v as NonNullable<StyleProps["hover"]>["textColor"];
+            set("hover", Object.keys(hover).length ? hover : undefined);
+          }}
+        />
+        <ColorField
+          label="Fondo (hover)"
+          value={value.hover?.background}
+          onChange={(v) => {
+            const hover = { ...value.hover };
+            if (v === undefined) delete hover.background;
+            else hover.background = v as NonNullable<StyleProps["hover"]>["background"];
+            set("hover", Object.keys(hover).length ? hover : undefined);
+          }}
+          allowTransparent
+        />
+      </div>
     </div>
   );
 }
