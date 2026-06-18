@@ -27,11 +27,18 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
   const el = block.element_styles as SdkElementStyles | undefined;
   const compact = block.structural_variant === "compact";
 
-  const added = new Set<string>();
+  const addedVariants = new Set<number>();
   const selectedVariants = new Map<string, string>(
     products.map((p) => [p.id, p.variants?.[0]?.id ?? ""])
   );
   let hasError = false;
+
+  function syncAddedFromCart(state: NubeSDKState) {
+    addedVariants.clear();
+    for (const item of state.cart.items) {
+      addedVariants.add(item.variant_id);
+    }
+  }
 
   function resolveVariantId(p: SdkProduct): number | null {
     const vid = selectedVariants.get(p.id) || p.variants?.[0]?.id;
@@ -42,7 +49,7 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
 
   function productRow(p: SdkProduct, t: ResolvedTheme, index: number) {
     const vid = resolveVariantId(p);
-    const isAdded = added.has(p.id);
+    const isAdded = vid !== null && addedVariants.has(vid);
     const soldOut = p.inStock === false;
     const hasVariants = p.variants && p.variants.length > 1;
     const currentVariantId = selectedVariants.get(p.id) ?? p.variants?.[0]?.id ?? "";
@@ -278,7 +285,11 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
             variant="transparent"
             style={sdkStyleWithHover(ctaStyle, ctaHover) as Record<string, string>}
             onClick={() => {
-              const inStock = products.filter((p) => p.inStock !== false && !added.has(p.id));
+              const inStock = products.filter((p) => {
+                if (p.inStock === false) return false;
+                const vid = resolveVariantId(p);
+                return vid !== null && !addedVariants.has(vid);
+              });
               if (!inStock.length) return;
               hasError = false;
               for (const p of inStock) {
@@ -301,13 +312,17 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
     nube.render(slot, view(nube.getState()));
   }
 
+  syncAddedFromCart(nube.getState());
   rerender();
 
-  nube.on("cart:add:success", () => { hasError = false; rerender(); });
+  nube.on("cart:add:success", () => {
+    hasError = false;
+    syncAddedFromCart(nube.getState());
+    rerender();
+  });
   nube.on("cart:add:fail",    () => { hasError = true;  rerender(); });
   nube.on("cart:update", (state) => {
-    const cartProductIds = new Set(state.cart.items.map((i) => String(i.product_id)));
-    products.forEach((p) => { if (cartProductIds.has(p.id)) added.add(p.id); });
+    syncAddedFromCart(state);
     rerender();
   });
   nube.on("customer:update", () => rerender());
