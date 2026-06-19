@@ -2,6 +2,7 @@ import type { ElementStyles, RenderableBlock } from "@nube/contracts";
 import { el, type BlockEmit, type RenderFn } from "./dom";
 import { atom, nwBadge, nwButton } from "../atoms";
 import { styleToHoverVars } from "../atoms/style-css";
+import { BUNDLE_CROSS_SELL_ELEMENTS as EL } from "@nube/blocks/elements";
 
 interface Product {
   id: string;
@@ -59,7 +60,7 @@ function addButton(p: Product, variantSelect: HTMLSelectElement | null, emit: Bl
 function productRow(p: Product, emit: BlockEmit, overrides: ElementStyles): HTMLElement {
   const sold = p.inStock === false;
   const item = el("div", { class: sold ? "nw-bundle-item sold" : "nw-bundle-item" });
-  Object.assign(item.style, styleToHoverVars(overrides.card ?? {}));
+  Object.assign(item.style, styleToHoverVars(overrides[EL.card] ?? {}));
 
   const info = el("div", { class: "nw-bundle-info" }, [
     el("span", { class: "nw-bundle-name", text: p.title || p.id }),
@@ -88,7 +89,7 @@ function productRow(p: Product, emit: BlockEmit, overrides: ElementStyles): HTML
     action.addEventListener("click", () => emit("block_clicked", { action: "notify_stock", product_id: p.id }));
   } else {
     action = addButton(p, variantSelect, emit);
-    Object.assign(action.style, styleToHoverVars(overrides["add-btn"] ?? {}));
+    Object.assign(action.style, styleToHoverVars(overrides[EL.addBtn] ?? {}));
   }
 
   item.append(thumb(p), info, action);

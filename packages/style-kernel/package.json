@@ -1,0 +1,24 @@
+{
+  "name": "@nube/style-kernel",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./storefront": "./src/storefront/index.ts",
+    "./sdk": "./src/sdk/index.ts"
+  },
+  "scripts": {
+    "lint": "echo \"(noop) lint\"",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test src/**/*.test.ts"
+  },
+  "dependencies": {
+    "@nube/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

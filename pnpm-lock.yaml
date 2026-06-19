@@ -165,9 +165,15 @@ importers:
 
   packages/runtime:
     dependencies:
+      '@nube/blocks':
+        specifier: workspace:*
+        version: link:../blocks
       '@nube/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@nube/style-kernel':
+        specifier: workspace:*
+        version: link:../style-kernel
     devDependencies:
       esbuild:
         specifier: ^0.24.2
@@ -177,7 +183,17 @@ importers:
         version: 5.9.3
 
   packages/sdk-runtime:
+    dependencies:
+      '@nube/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@nube/style-kernel':
+        specifier: workspace:*
+        version: link:../style-kernel
     devDependencies:
+      '@nube/blocks':
+        specifier: workspace:*
+        version: link:../blocks
       '@tiendanube/nube-sdk-jsx':
         specifier: ^0.16.1
         version: 0.16.1(@tiendanube/nube-sdk-types@0.68.0)(@tiendanube/nube-sdk-ui@0.19.0(@tiendanube/nube-sdk-types@0.68.0))
@@ -187,6 +203,22 @@ importers:
       tsup:
         specifier: ^8.3.0
         version: 8.5.1(jiti@2.7.0)(postcss@8.5.15)(tsx@4.22.4)(typescript@5.9.3)
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+
+  packages/style-kernel:
+    dependencies:
+      '@nube/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.2
+        version: 22.19.20
+      tsx:
+        specifier: ^4.19.2
+        version: 4.22.4
       typescript:
         specifier: ^5.7.2
         version: 5.9.3

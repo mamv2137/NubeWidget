@@ -1,16 +1,22 @@
 import { Box, Button, Fragment, Image, Select, Text } from "@tiendanube/nube-sdk-jsx";
 import type { NubeSDK, NubeSDKState, UISlot } from "@tiendanube/nube-sdk-types";
+import { BUNDLE_CROSS_SELL_ELEMENTS as EL } from "@nube/blocks/elements";
 import {
-  resolveTheme, resolveElementStyle, resolveElementHoverStyle, sdkStyleWithHover,
-  type SdkBlock, type SdkProduct, type CrossSellConfig, type ResolvedTheme, type SdkElementStyles,
-} from "./types";
+  resolveTheme,
+  resolveElementStyle,
+  resolveElementHoverStyle,
+  sdkStyleWithHover,
+  sdkEntranceStyle,
+  px,
+  type SdkBlock,
+  type SdkProduct,
+  type CrossSellConfig,
+  type ResolvedTheme,
+  type SdkElementStyles,
+} from "../types";
 
 const DEFAULT_SLOT = "before_main_content";
 const SUCCESS = "#1f9d55";
-
-function px(n: number): `${number}px` {
-  return `${n}px`;
-}
 
 function fmtPrice(raw: string | undefined): string {
   if (!raw) return "";
@@ -19,7 +25,7 @@ function fmtPrice(raw: string | undefined): string {
   return "$ " + Math.round(n).toLocaleString("es-AR");
 }
 
-export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
+export function mountBundleCrossSell(nube: NubeSDK, block: SdkBlock) {
   const cfg = block.config as CrossSellConfig;
   const products = cfg.products ?? [];
   const slot = (block.anchor ?? DEFAULT_SLOT) as UISlot;
@@ -56,7 +62,7 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
     const addSize = compact ? 40 : 44;
     const thumbSize = compact ? 52 : 66;
 
-    const cardStyle = resolveElementStyle("card", el, {
+    const cardStyle = resolveElementStyle(EL.card, el, {
       backgroundColor: t.bg,
       ...(compact
         ? { padding: "13px 4px" }
@@ -67,9 +73,9 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
           }),
     }, t);
 
-    const cardHover = resolveElementHoverStyle("card", el, t);
+    const cardHover = resolveElementHoverStyle(EL.card, el, t);
 
-    const addBtnStyle = resolveElementStyle("add-btn", el, {
+    const addBtnStyle = resolveElementStyle(EL.addBtn, el, {
       backgroundColor: isAdded ? SUCCESS : t.accent,
       color: t.accentText,
       border: `1px solid ${isAdded ? SUCCESS : t.border}`,
@@ -82,7 +88,7 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
       fontSize: "18px",
       transition: "background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.18s ease",
     }, t);
-    const addBtnHover = resolveElementHoverStyle("add-btn", el, t);
+    const addBtnHover = resolveElementHoverStyle(EL.addBtn, el, t);
 
     const variantSelectStyle = {
       fontSize: "12px",
@@ -204,7 +210,8 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
   }
 
   const view = (_state: NubeSDKState) => {
-    const containerStyle = resolveElementStyle("container", el, {
+    const containerStyle = {
+      ...resolveElementStyle(EL.container, el, {
       backgroundColor: th.bg,
       color: th.text,
       border: `1px solid ${th.border}`,
@@ -214,9 +221,11 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
       fontFamily: th.fontFamily,
       fontSize: "14px",
       lineHeight: "1.5",
-    }, th);
+    }, th),
+      ...sdkEntranceStyle(th.animation),
+    };
 
-    const eyebrowStyle = resolveElementStyle("eyebrow", el, {
+    const eyebrowStyle = resolveElementStyle(EL.eyebrow, el, {
       color: th.accent,
       fontSize: "11px",
       fontWeight: "700",
@@ -224,7 +233,7 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
       textTransform: "uppercase",
     }, th);
 
-    const titleStyle = resolveElementStyle("title", el, {
+    const titleStyle = resolveElementStyle(EL.title, el, {
       color: th.text,
       fontSize: "20px",
       fontWeight: th.headingWeight,
@@ -232,7 +241,7 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
       letterSpacing: "-0.02em",
     }, th);
 
-    const discountStyle = resolveElementStyle("discount", el, {
+    const discountStyle = resolveElementStyle(EL.discount, el, {
       backgroundColor: th.accent,
       color: th.accentText,
       borderRadius: px(th.radiusSm),
@@ -241,7 +250,7 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
       fontWeight: "600",
     }, th);
 
-    const ctaStyle = resolveElementStyle("cta", el, {
+    const ctaStyle = resolveElementStyle(EL.cta, el, {
       backgroundColor: th.accent,
       color: th.accentText,
       border: `1px solid ${th.accent}`,
@@ -251,7 +260,7 @@ export function mountCrossSell(nube: NubeSDK, block: SdkBlock) {
       fontSize: "14px",
       transition: "background-color 0.2s ease, color 0.2s ease, filter 0.2s ease",
     }, th);
-    const ctaHover = resolveElementHoverStyle("cta", el, th);
+    const ctaHover = resolveElementHoverStyle(EL.cta, el, th);
 
     return (
       <Box direction="col" gap="10px" style={containerStyle}>

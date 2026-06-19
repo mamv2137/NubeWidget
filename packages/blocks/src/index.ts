@@ -4,6 +4,7 @@
  */
 export * from "./types";
 export * from "./registry";
+export * from "./elements";
 export { bundleCrossSell, type BundleCrossSellConfig } from "./blocks/bundle-cross-sell";
 export { trustBenefits, type TrustBenefitsConfig } from "./blocks/trust-benefits";
 export { leadCapture, type LeadCaptureConfig } from "./blocks/lead-capture";

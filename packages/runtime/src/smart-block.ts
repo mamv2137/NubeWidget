@@ -2,7 +2,7 @@ import type { PartialThemeTokens, RenderableBlock, StorefrontEventType } from "@
 import { mergeThemeLayers } from "@nube/contracts";
 import { BASE_CSS } from "./css";
 import { animationCss, themeToVars, varsToCssText } from "./theme";
-import { getRenderer } from "./render";
+import { getRenderer, getWidgetCssForKey } from "./render";
 
 export type PageEmit = (type: StorefrontEventType, blockInstanceId: string, props?: Record<string, unknown>) => void;
 
@@ -33,7 +33,7 @@ class NubeSmartBlock extends HTMLElement {
 
     const shadow = this.attachShadow({ mode: "open" });
     const style = document.createElement("style");
-    style.textContent = BASE_CSS + animationCss(block.theme.animation);
+    style.textContent = BASE_CSS + getWidgetCssForKey(block.definition_key) + animationCss(block.theme.animation);
     shadow.appendChild(style);
 
     const root = document.createElement("div");

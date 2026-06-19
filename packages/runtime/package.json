@@ -13,7 +13,9 @@
     "test": "echo \"(noop) test\""
   },
   "dependencies": {
-    "@nube/contracts": "workspace:*"
+    "@nube/blocks": "workspace:*",
+    "@nube/contracts": "workspace:*",
+    "@nube/style-kernel": "workspace:*"
   },
   "devDependencies": {
     "esbuild": "^0.24.2",

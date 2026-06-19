@@ -7,7 +7,12 @@
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit"
   },
+  "dependencies": {
+    "@nube/contracts": "workspace:*",
+    "@nube/style-kernel": "workspace:*"
+  },
   "devDependencies": {
+    "@nube/blocks": "workspace:*",
     "@tiendanube/nube-sdk-jsx": "^0.16.1",
     "@tiendanube/nube-sdk-types": "^0.68.0",
     "tsup": "^8.3.0",

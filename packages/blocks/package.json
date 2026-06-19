@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./elements": "./src/elements/index.ts"
   },
   "scripts": {
     "lint": "echo \"(noop) lint\"",

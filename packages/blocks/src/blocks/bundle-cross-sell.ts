@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { BlockDefinition } from "../types";
+import { BUNDLE_CROSS_SELL_ELEMENTS as EL } from "../elements/bundle-cross-sell";
 import { darkTheme, lightTheme } from "../themes";
 
 const configSchema = z
@@ -49,13 +50,13 @@ export const bundleCrossSell: BlockDefinition<BundleCrossSellConfig> = {
     { value: "compact", label: "Compacto" },
   ],
   editableElements: [
-    { id: "container", label: "Fondo del widget" },
-    { id: "eyebrow", label: "Antetítulo" },
-    { id: "title", label: "Título" },
-    { id: "discount", label: "Etiqueta de descuento" },
-    { id: "card", label: "Tarjeta de producto" },
-    { id: "cta", label: "Botón principal" },
-    { id: "add-btn", label: "Botón agregar (+)" },
+    { id: EL.container, label: "Fondo del widget" },
+    { id: EL.eyebrow, label: "Antetítulo" },
+    { id: EL.title, label: "Título" },
+    { id: EL.discount, label: "Etiqueta de descuento" },
+    { id: EL.card, label: "Tarjeta de producto" },
+    { id: EL.cta, label: "Botón principal" },
+    { id: EL.addBtn, label: "Botón agregar (+)" },
   ],
   emittedEvents: ["block_viewed", "block_clicked", "assisted_add_to_cart"],
   presets: [
