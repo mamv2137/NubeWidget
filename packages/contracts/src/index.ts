@@ -12,6 +12,7 @@ export * from "./theme";
 export * from "./style";
 export * from "./events";
 export * from "./blocks";
+export * from "./targeting";
 export * from "./runtime";
 export * from "./actions";
 export * from "./recipes";

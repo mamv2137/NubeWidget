@@ -3,6 +3,7 @@ import { BlockInstance, BlockKey } from "./blocks";
 import { PlacementLocation, RenderMode, StoreId, TiendanubeStoreId } from "./common";
 import { ThemeTokens, PartialThemeTokens } from "./theme";
 import { ElementStyles } from "./style";
+import { TargetingRuleSchema } from "./targeting";
 
 /**
  * Contract between the storefront runtime and the `/runtime/v1/config` edge endpoint.
@@ -36,6 +37,12 @@ export const RenderableBlock = z.object({
   /** how the runtime presents the block; defaults to inline (today's behavior). */
   render_mode: RenderMode.default("inline"),
   priority: z.number().int(),
+  /**
+   * Optional client-side targeting rule. When absent the block renders unconditionally
+   * (equivalent to `{ type: "all" }`). Used by the runtime to filter blocks after the
+   * grid observer detects new page content without a fresh API call.
+   */
+  targeting: TargetingRuleSchema.optional(),
 });
 export type RenderableBlock = z.infer<typeof RenderableBlock>;
 

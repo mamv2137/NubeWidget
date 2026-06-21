@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Trash2, Plus, Loader2 } from "lucide-react";
+import { Trash2, Plus, Loader2, ChevronDown, ChevronUp } from "lucide-react";
 import { ANCHOR_PRESETS, anchorPresetId, anchorPresetLabel, recommendedAnchorPresetId, type PlacementLocation } from "@nube/contracts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api, ClientApiError, type PlacementDTO } from "@/lib/client";
+import { TargetingControls } from "./targeting-controls";
 
 const LOCATION_LABEL: Record<PlacementLocation, string> = {
   pdp: "Página de producto (PDP)",
@@ -332,6 +333,7 @@ function PlacementRow({
   const initialPreset = anchorPresetId(placement.location, placement.anchor);
   const [presetId, setPresetId] = useState(initialPreset);
   const [custom, setCustom] = useState(initialPreset === "custom" ? (placement.anchor ?? "") : "");
+  const [showTargeting, setShowTargeting] = useState(false);
 
   useEffect(() => {
     const next = anchorPresetId(placement.location, placement.anchor);
@@ -394,6 +396,30 @@ function PlacementRow({
           </>
         ) : (
           <p className="text-xs text-[var(--muted-foreground)]">La posición la define el modo — no aplica un slot.</p>
+        )}
+      </div>
+
+      <div className="border-t pt-2">
+        <button
+          type="button"
+          className="flex w-full items-center gap-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+          onClick={() => setShowTargeting((v) => !v)}
+        >
+          {showTargeting ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
+          Targeting client-side
+          {placement.targeting && placement.targeting.type !== "all" && (
+            <span className="ml-auto rounded bg-[var(--muted)] px-1.5 py-0.5 font-mono text-[10px]">
+              {placement.targeting.type}
+            </span>
+          )}
+        </button>
+        {showTargeting && (
+          <div className="mt-2">
+            <TargetingControls
+              placementId={placement.id}
+              initialTargeting={placement.targeting}
+            />
+          </div>
         )}
       </div>
     </div>

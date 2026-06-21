@@ -27,6 +27,7 @@ import type {
   RecipeCondition,
   RecipeTrigger,
   StorefrontEventType,
+  TargetingRule,
   ThemeTokens,
 } from "@nube/contracts";
 
@@ -168,6 +169,8 @@ export const placements = pgTable(
     renderMode: text("render_mode").notNull().default("inline"),
     priority: integer("priority").notNull().default(0),
     enabled: boolean("enabled").notNull().default(true),
+    /** optional client-side targeting rule; null = always render (equivalent to `{ type: "all" }`). */
+    targeting: jsonb("targeting").$type<TargetingRule>(),
   },
   (t) => [index("placements_store_location_idx").on(t.storeId, t.location)],
 );

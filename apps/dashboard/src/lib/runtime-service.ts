@@ -88,6 +88,7 @@ export async function resolveRuntimeConfig(
         render_mode: (best.renderMode ?? "inline") as RenderMode,
         ...(inst.elementStyles ? { element_styles: inst.elementStyles } : {}),
         ...(best.anchor ? { anchor: best.anchor } : {}),
+        ...(best.targeting ? { targeting: best.targeting } : {}),
       });
     }
     return renderable;

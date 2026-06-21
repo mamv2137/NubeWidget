@@ -6,3 +6,5 @@
  */
 export * from "./render";
 export * from "./theme";
+export { addToCart, removeFromCart, type CartAddResult } from "./cart";
+export { createPlatformContext, type PlatformContext } from "./platform";

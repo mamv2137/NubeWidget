@@ -165,6 +165,7 @@ export async function createPlacement(
         renderMode: input.render_mode,
         priority: input.priority,
         enabled: input.enabled,
+        ...(input.targeting != null ? { targeting: input.targeting } : {}),
       })
       .returning();
     return rows[0]!;
@@ -184,6 +185,7 @@ export async function updatePlacement(
         ...(input.render_mode !== undefined ? { renderMode: input.render_mode } : {}),
         ...(input.priority !== undefined ? { priority: input.priority } : {}),
         ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
+        ...("targeting" in input ? { targeting: input.targeting ?? null } : {}),
       })
       .where(and(eq(schema.placements.id, placementId), eq(schema.placements.storeId, storeId)))
       .returning();

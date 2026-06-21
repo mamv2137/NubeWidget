@@ -1,6 +1,7 @@
 import type {
   CreateBlockInstanceInput,
   MetricsPoint,
+  TargetingRule,
   ThemeTokens,
   UpdateBlockInstanceInput,
   UpdatePlacementInput,
@@ -120,4 +121,5 @@ export interface PlacementDTO {
   renderMode: "inline" | "sticky" | "floating" | "overlay";
   priority: number;
   enabled: boolean;
+  targeting?: TargetingRule | null;
 }

@@ -43,6 +43,13 @@
       "when": 1750082400000,
       "tag": "0006_add_checkout_location",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1750200000000,
+      "tag": "0007_add_placement_targeting",
+      "breakpoints": true
     }
   ]
 }

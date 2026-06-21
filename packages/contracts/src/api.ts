@@ -8,6 +8,7 @@ import { StorefrontEventType } from "./events";
 import { RecipeKey } from "./recipes";
 import { ActionSpec } from "./actions";
 import { UsageMetric } from "./plans";
+import { TargetingRuleSchema } from "./targeting";
 
 /**
  * Dashboard API DTOs. Request bodies are validated server-side against these; the
@@ -41,6 +42,8 @@ export const UpsertPlacementInput = z.object({
   render_mode: RenderMode.default("inline"),
   priority: z.number().int().default(0),
   enabled: z.boolean().default(true),
+  /** optional client-side targeting rule; null removes any existing rule. */
+  targeting: TargetingRuleSchema.nullish(),
 });
 export type UpsertPlacementInput = z.infer<typeof UpsertPlacementInput>;
 
@@ -49,6 +52,8 @@ export const UpdatePlacementInput = z.object({
   render_mode: RenderMode.optional(),
   priority: z.number().int().optional(),
   enabled: z.boolean().optional(),
+  /** optional client-side targeting rule; null removes any existing rule. */
+  targeting: TargetingRuleSchema.nullish(),
 });
 export type UpdatePlacementInput = z.infer<typeof UpdatePlacementInput>;
 

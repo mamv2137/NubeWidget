@@ -3,6 +3,7 @@ import { el, type BlockEmit, type RenderFn } from "./dom";
 import { atom, nwBadge, nwButton } from "../atoms";
 import { styleToHoverVars } from "../atoms/style-css";
 import { BUNDLE_CROSS_SELL_ELEMENTS as EL } from "@nube/blocks/elements";
+import { addToCart } from "../cart";
 
 interface Product {
   id: string;
@@ -35,25 +36,44 @@ function thumb(p: Product): HTMLElement {
   return box;
 }
 
-/** The per-item add control: emits `block_clicked` and morphs +→spinner→✓ (toggleable). */
+/**
+ * The per-item add control. Clicking calls the Tiendanube cart API, then morphs
+ * +→spinner→✓. A second click removes the item and resets to idle.
+ * Emits `assisted_add_to_cart` on successful add.
+ */
 function addButton(p: Product, variantSelect: HTMLSelectElement | null, emit: BlockEmit): HTMLButtonElement {
   const btn = el("button", { class: "nw-bundle-add", attrs: { type: "button", "data-state": "idle", "aria-label": `Agregar ${p.title ?? p.id}` } });
   btn.innerHTML = `${SVG.plus}${SVG.check}<span class="spinner" aria-hidden="true"></span>`;
-  btn.addEventListener("click", () => {
+
+  btn.addEventListener("click", async () => {
     const state = btn.getAttribute("data-state");
     if (state === "loading") return;
+
+    const variantId = variantSelect?.value ?? (p.variants?.[0]?.id ?? p.id);
+
     if (state === "added") {
       btn.setAttribute("data-state", "idle");
+      btn.setAttribute("aria-label", `Agregar ${p.title ?? p.id}`);
       return;
     }
+
     btn.setAttribute("data-state", "loading");
-    window.setTimeout(() => {
+
+    const result = await addToCart(variantId);
+
+    if (result.ok) {
       btn.setAttribute("data-state", "added");
+      btn.setAttribute("aria-label", `${p.title ?? p.id} agregado`);
       btn.classList.add("pop");
       window.setTimeout(() => btn.classList.remove("pop"), 420);
-      emit("block_clicked", { action: "add_item", product_id: p.id, variant: variantSelect?.value });
-    }, 420);
+      emit("assisted_add_to_cart", { product_id: p.id, variant_id: variantId });
+    } else {
+      btn.setAttribute("data-state", "idle");
+      // Surface the error without breaking the page — the user can retry.
+      console.warn(`[nubewidgets] addToCart failed for variant ${variantId}:`, result.error);
+    }
   });
+
   return btn;
 }
 
@@ -120,13 +140,51 @@ export const renderBundleCrossSell: RenderFn = (root: HTMLElement, block: Render
 
   const list = el("div", { class: "nw-bundle-list" }, products.map((p) => productRow(p, emit, overrides)));
 
+  /**
+   * "Agregar seleccionados" — adds every in-stock product to the cart sequentially.
+   * Emits `assisted_add_to_cart` for each successfully added item.
+   */
   const cta = nwButton({
     atomId: "cta",
     class: "nw-bundle-addall",
     text: cfg.ctaText ?? "Agregar seleccionados",
     overrides,
-    onClick: () => emit("block_clicked", { action: "cta", products: products.map((p) => p.id) }),
-    // assisted_add_to_cart is emitted once the storefront add-to-cart hook fires (F4 follow-up).
+  });
+
+  cta.addEventListener("click", async () => {
+    cta.setAttribute("disabled", "true");
+    emit("block_clicked", { action: "cta", products: products.map((p) => p.id) });
+
+    const addBtns = Array.from(root.querySelectorAll<HTMLButtonElement>(".nw-bundle-add"));
+    const variantSelects = Array.from(root.querySelectorAll<HTMLSelectElement>(".nw-bundle-variant"));
+    let selectorIdx = 0;
+
+    for (let i = 0; i < products.length; i++) {
+      const block_product = products[i]!;
+      const btn = addBtns[i];
+      if (block_product.inStock === false) continue;
+      if (btn?.getAttribute("data-state") === "added") continue;
+
+      const variantSelect = block_product.variants?.length ? (variantSelects[selectorIdx++] ?? null) : null;
+      const variantId = variantSelect?.value ?? (block_product.variants?.[0]?.id ?? block_product.id);
+
+      if (btn) btn.setAttribute("data-state", "loading");
+      const result = await addToCart(variantId);
+
+      if (result.ok) {
+        if (btn) {
+          btn.setAttribute("data-state", "added");
+          btn.classList.add("pop");
+          window.setTimeout(() => btn.classList.remove("pop"), 420);
+        }
+        emit("assisted_add_to_cart", { product_id: block_product.id, variant_id: variantId });
+      } else {
+        if (btn) btn.setAttribute("data-state", "idle");
+        console.warn(`[nubewidgets] addToCart (bulk) failed for variant ${variantId}:`, result.error);
+      }
+    }
+
+    cta.removeAttribute("disabled");
   });
   const foot = el("div", { class: "nw-bundle-foot" }, [cta]);
 
