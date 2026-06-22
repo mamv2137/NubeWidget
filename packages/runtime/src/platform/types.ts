@@ -27,10 +27,13 @@ export interface PlatformContext {
   /** Tiendanube theme code (e.g. "Editorial", "Wanda"), or undefined if unavailable. */
   getThemeCode(): string | undefined;
   /**
-   * Adds a variant to the cart. Tries the theme JS hook first (`window.LS.addToCart`)
-   * so the theme's mini-cart and drawer stay in sync, then falls back to POST /cart/add.
+   * Adds a product to the cart via Tiendanube's checkout endpoint.
+   * @param productId  - Tiendanube product ID (`add_to_cart` field).
+   * @param variantId  - Selected variant/variation ID (`variation_id` field).
+   *                     Pass `null` for products that have no variants.
+   * @param quantity   - Quantity to add (defaults to 1).
    */
-  addToCart(variantId: string, quantity?: number): Promise<CartAddResult>;
+  addToCart(productId: string, variantId: string | null, quantity?: number): Promise<CartAddResult>;
   /**
    * Removes a variant from the cart.
    */

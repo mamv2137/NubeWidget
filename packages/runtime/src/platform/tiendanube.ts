@@ -151,8 +151,8 @@ export function createPlatformContext(): PlatformContext {
       return ls()?.theme?.code;
     },
 
-    addToCart(variantId: string, quantity = 1) {
-      return cartAdd(variantId, quantity);
+    addToCart(productId: string, variantId: string | null, quantity = 1) {
+      return cartAdd(productId, variantId, quantity);
     },
 
     removeFromCart(variantId: string) {

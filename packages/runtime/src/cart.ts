@@ -1,17 +1,25 @@
 /**
  * Storefront cart API for Tiendanube themes.
  *
- * Tiendanube stores accept cart-add requests via a POST to the checkout URL
- * (e.g. `/comprar/` for Spanish-language stores). The endpoint is taken from
- * the page's `#product_form` action attribute when available, falling back to
- * the store origin plus `/comprar/`.
+ * Tiendanube's AJAX cart endpoint is the product-form action URL (`/comprar/`
+ * for Spanish-language stores). Sending `X-Requested-With: XMLHttpRequest`
+ * switches the response from an HTML redirect to JSON.
  *
- * Field mapping (verified by inspecting the live Tiendanube Baires theme):
- *   - `add_to_cart` — variant ID (numeric string)
- *   - `quantity`    — quantity (integer string)
+ * Adding `add_to_cart_enhanced=1` to the body activates the richer response
+ * format that includes the full cart object and rendered HTML fragments — the
+ * same data `LS.updateCartEnhanced` expects to refresh the header counter and
+ * mini-cart drawer without a page reload.
  *
- * After a successful add the theme's JS event bus is notified so the mini-cart
- * counter and drawer stay in sync with the actual cart state.
+ * Verified field mapping (live Tiendanube Baires theme, June 2026):
+ *   - `add_to_cart`          — **product** ID (NOT the variant ID)
+ *   - `variation_id`         — variant/variation ID (omit for products with no variants)
+ *   - `quantity`             — quantity (integer string)
+ *   - `add_to_cart_enhanced` — set to "1" to receive full cart data in the response
+ *
+ * Success JSON shape:
+ *   `{ success: true, cart: {...}, quantity_added: n, html_cart_items: "...", ... }`
+ * Error JSON shape:
+ *   `{ success: false, error_code: "out_of_stock", errors: [] }`
  */
 
 export interface CartAddResult {
@@ -20,12 +28,34 @@ export interface CartAddResult {
   error?: string;
 }
 
-/** Shape of the Tiendanube LS global that is relevant for cart UI updates. */
+interface CartEnhancedResponse {
+  success: boolean;
+  error_code?: string;
+  cart?: {
+    total_short?: string;
+    products?: { quantity: number; id: number }[];
+    checkout_enabled?: boolean;
+    [key: string]: unknown;
+  };
+  html_cart_items?: string;
+  html_notification_related_products?: string;
+  html_notification_cross_selling?: string;
+  [key: string]: unknown;
+}
+
 interface LSGlobal {
   trigger?: (event: string, data?: unknown) => void;
   events?: { productAddedToCart?: string };
-  refreshTotals?: (cart: unknown) => void;
+  refreshTotals?: (response: unknown) => void;
   updateCart?: (cart: unknown, showMiniCart?: boolean) => void;
+  updateCartEnhanced?: (
+    cart: unknown,
+    showCartModal?: boolean,
+    openedFromModal?: boolean,
+    htmlCartItems?: string,
+    htmlRelatedProducts?: string,
+    htmlCrossSelling?: string,
+  ) => void;
 }
 
 function lsGlobal(): LSGlobal | undefined {
@@ -38,11 +68,9 @@ function lsGlobal(): LSGlobal | undefined {
  * Detect the cart/checkout POST URL for the current Tiendanube store.
  *
  * Priority:
- * 1. The `action` attribute of the page's product form — always present on PDPs
- *    and always correctly set to the store's localized checkout URL.
- * 2. Fallback: `<origin>/comprar/` which is the default for Spanish-language
- *    stores (Argentina, Mexico). Portuguese-language Nuvemshop stores also use
- *    the same path.
+ * 1. The `action` attribute of `#product_form` — always present on PDPs.
+ * 2. Any form whose action contains `/comprar/` or `/checkout/`.
+ * 3. Fallback: `<origin>/comprar/` for Spanish-language stores.
  */
 function detectCartUrl(): string {
   if (typeof document === "undefined") return "";
@@ -56,79 +84,89 @@ function detectCartUrl(): string {
 }
 
 /**
- * After a cart mutation completes, fire the theme's `productAddedToCart` event
- * so the mini-cart counter and any open drawers refresh without a page reload.
- *
- * We then attempt a lightweight GET to `/api/v1/cart` (Tiendanube's JSON cart
- * endpoint) so we can pass real cart data to `LS.refreshTotals` / `LS.updateCart`.
- * If that request fails we still fire the bare event which is enough to update
- * the visible item counter in most themes.
+ * Notify the theme that a cart add occurred. Uses the enhanced response data
+ * (cart object + rendered HTML) so the header counter and mini-cart drawer
+ * update immediately without a page reload.
  */
-async function notifyThemeCartAdded(): Promise<void> {
+function notifyThemeCartAdded(response: CartEnhancedResponse): void {
   const LS = lsGlobal();
   if (!LS) return;
 
-  const eventName = LS.events?.productAddedToCart ?? "productAddedToCart";
-
-  try {
-    const res = await fetch("/api/v1/cart", {
-      headers: { Accept: "application/json" },
-    });
-    if (res.ok) {
-      const cart = (await res.json()) as unknown;
-      LS.refreshTotals?.(cart);
-      LS.updateCart?.(cart, false);
+  if (response.cart) {
+    if (typeof LS.updateCartEnhanced === "function") {
+      LS.updateCartEnhanced(
+        response.cart,
+        false,
+        false,
+        response.html_cart_items ?? "",
+        response.html_notification_related_products ?? "",
+        response.html_notification_cross_selling ?? "",
+      );
+    } else {
+      LS.updateCart?.(response.cart, false);
     }
-  } catch {
-    // Ignore — the bare event below is enough for counter updates
+    LS.refreshTotals?.(response);
   }
 
-  LS.trigger?.(eventName, {});
+  const eventName = LS.events?.productAddedToCart ?? "productAddedToCart";
+  LS.trigger?.(eventName, response);
 }
 
 /**
- * Adds a variant to the cart using Tiendanube's checkout endpoint.
+ * Adds a product variant to the cart using Tiendanube's checkout endpoint.
  *
- * The function POSTs `add_to_cart=<variantId>&quantity=<n>` to the store's
- * checkout URL and then triggers a theme UI refresh. A `{ ok: true }` result
- * means the server accepted the request (status 2xx / redirect); anything else
- * is an error with a short reason string.
+ * @param productId  - Tiendanube product ID (`add_to_cart` field).
+ * @param variantId  - Selected variant/variation ID (`variation_id` field).
+ *                    Pass `null` for products that have no variants.
+ * @param quantity   - Quantity to add (defaults to 1).
  */
-export async function addToCart(variantId: string, quantity = 1): Promise<CartAddResult> {
+export async function addToCart(
+  productId: string,
+  variantId: string | null,
+  quantity = 1,
+): Promise<CartAddResult> {
   const cartUrl = detectCartUrl();
   if (!cartUrl) return { ok: false, error: "cart_url_not_found" };
 
   try {
     const body = new URLSearchParams();
-    body.set("add_to_cart", variantId);
+    body.set("add_to_cart", productId);
+    if (variantId) body.set("variation_id", variantId);
     body.set("quantity", String(quantity));
+    body.set("add_to_cart_enhanced", "1");
 
     const res = await fetch(cartUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        // Without this header, Tiendanube returns an HTML redirect instead of JSON.
+        "X-Requested-With": "XMLHttpRequest",
+      },
       body: body.toString(),
     });
 
-    // Tiendanube responds with the checkout page HTML on success; the fetch
-    // follows the redirect automatically so `res.ok` (200) signals success.
-    if (res.ok) {
-      await notifyThemeCartAdded();
-      return { ok: true };
+    if (!res.ok) {
+      return { ok: false, error: `http_${res.status}` };
     }
 
-    if (res.status === 422) return { ok: false, error: "out_of_stock" };
-    if (res.status === 404) return { ok: false, error: "variant_not_found" };
-    return { ok: false, error: `http_${res.status}` };
+    const data = (await res.json()) as CartEnhancedResponse;
+
+    if (!data.success) {
+      return { ok: false, error: data.error_code ?? "unknown" };
+    }
+
+    notifyThemeCartAdded(data);
+    return { ok: true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "network_error" };
   }
 }
 
 /**
- * Removes a variant from the cart.
+ * Removes a cart item by its variant ID.
  *
- * Uses the same checkout URL with an `remove_item=<variantId>` body field.
- * This mirrors how Tiendanube's own theme JS removes items.
+ * Uses the same checkout endpoint with a `remove_item=<variantId>` body field,
+ * mirroring how Tiendanube's own theme JS removes items.
  */
 export async function removeFromCart(variantId: string): Promise<CartAddResult> {
   const cartUrl = detectCartUrl();
@@ -140,11 +178,21 @@ export async function removeFromCart(variantId: string): Promise<CartAddResult> 
 
     const res = await fetch(cartUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "X-Requested-With": "XMLHttpRequest",
+      },
       body: body.toString(),
     });
 
-    return { ok: res.ok, error: res.ok ? undefined : `http_${res.status}` };
+    if (!res.ok) {
+      return { ok: false, error: `http_${res.status}` };
+    }
+
+    const data = (await res.json()) as { success: boolean; error_code?: string };
+    return data.success
+      ? { ok: true }
+      : { ok: false, error: data.error_code ?? "unknown" };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "network_error" };
   }

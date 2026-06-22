@@ -1,6 +1,6 @@
 import type { ElementStyles, RenderableBlock } from "@nube/contracts";
 import { el, type BlockEmit, type RenderFn } from "./dom";
-import { atom, nwBadge, nwButton } from "../atoms";
+import { atom, nwBadge } from "../atoms";
 import { styleToHoverVars } from "../atoms/style-css";
 import { BUNDLE_CROSS_SELL_ELEMENTS as EL } from "@nube/blocks/elements";
 import { addToCart } from "../cart";
@@ -49,7 +49,7 @@ function addButton(p: Product, variantSelect: HTMLSelectElement | null, emit: Bl
     const state = btn.getAttribute("data-state");
     if (state === "loading") return;
 
-    const variantId = variantSelect?.value ?? (p.variants?.[0]?.id ?? p.id);
+    const selectedVariantId = variantSelect?.value ?? p.variants?.[0]?.id ?? null;
 
     if (state === "added") {
       btn.setAttribute("data-state", "idle");
@@ -59,18 +59,17 @@ function addButton(p: Product, variantSelect: HTMLSelectElement | null, emit: Bl
 
     btn.setAttribute("data-state", "loading");
 
-    const result = await addToCart(variantId);
+    const result = await addToCart(p.id, selectedVariantId);
 
     if (result.ok) {
       btn.setAttribute("data-state", "added");
       btn.setAttribute("aria-label", `${p.title ?? p.id} agregado`);
       btn.classList.add("pop");
       window.setTimeout(() => btn.classList.remove("pop"), 420);
-      emit("assisted_add_to_cart", { product_id: p.id, variant_id: variantId });
+      emit("assisted_add_to_cart", { product_id: p.id, variant_id: selectedVariantId });
     } else {
       btn.setAttribute("data-state", "idle");
-      // Surface the error without breaking the page — the user can retry.
-      console.warn(`[nubewidgets] addToCart failed for variant ${variantId}:`, result.error);
+      console.warn(`[nubewidgets] addToCart failed for product ${p.id} variant ${selectedVariantId}:`, result.error);
     }
   });
 
@@ -140,53 +139,7 @@ export const renderBundleCrossSell: RenderFn = (root: HTMLElement, block: Render
 
   const list = el("div", { class: "nw-bundle-list" }, products.map((p) => productRow(p, emit, overrides)));
 
-  /**
-   * "Agregar seleccionados" — adds every in-stock product to the cart sequentially.
-   * Emits `assisted_add_to_cart` for each successfully added item.
-   */
-  const cta = nwButton({
-    atomId: "cta",
-    class: "nw-bundle-addall",
-    text: cfg.ctaText ?? "Agregar seleccionados",
-    overrides,
-  });
-
-  cta.addEventListener("click", async () => {
-    cta.setAttribute("disabled", "true");
-    emit("block_clicked", { action: "cta", products: products.map((p) => p.id) });
-
-    const addBtns = Array.from(root.querySelectorAll<HTMLButtonElement>(".nw-bundle-add"));
-    const variantSelects = Array.from(root.querySelectorAll<HTMLSelectElement>(".nw-bundle-variant"));
-    let selectorIdx = 0;
-
-    for (let i = 0; i < products.length; i++) {
-      const block_product = products[i]!;
-      const btn = addBtns[i];
-      if (block_product.inStock === false) continue;
-      if (btn?.getAttribute("data-state") === "added") continue;
-
-      const variantSelect = block_product.variants?.length ? (variantSelects[selectorIdx++] ?? null) : null;
-      const variantId = variantSelect?.value ?? (block_product.variants?.[0]?.id ?? block_product.id);
-
-      if (btn) btn.setAttribute("data-state", "loading");
-      const result = await addToCart(variantId);
-
-      if (result.ok) {
-        if (btn) {
-          btn.setAttribute("data-state", "added");
-          btn.classList.add("pop");
-          window.setTimeout(() => btn.classList.remove("pop"), 420);
-        }
-        emit("assisted_add_to_cart", { product_id: block_product.id, variant_id: variantId });
-      } else {
-        if (btn) btn.setAttribute("data-state", "idle");
-        console.warn(`[nubewidgets] addToCart (bulk) failed for variant ${variantId}:`, result.error);
-      }
-    }
-
-    cta.removeAttribute("disabled");
-  });
-  const foot = el("div", { class: "nw-bundle-foot" }, [cta]);
+  const foot = el("div", { class: "nw-bundle-foot" });
 
   root.append(header, list, foot);
 };
