@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api, ClientApiError, type PlacementDTO } from "@/lib/client";
 import { TargetingControls } from "./targeting-controls";
+import { ProductIdPicker } from "@/components/ui/product-picker";
 
 const LOCATION_LABEL: Record<PlacementLocation, string> = {
   pdp: "Página de producto (PDP)",
@@ -135,7 +136,8 @@ export function PlacementEditor({
 
   const [location, setLocation] = useState<PlacementLocation>(supportedPlacements[0] ?? "pdp");
   const [condType, setCondType] = useState<"all" | "product" | "category" | "tag">("all");
-  const [values, setValues] = useState("");
+  const [values, setValues] = useState<string[]>([]);
+  const [valuesText, setValuesText] = useState("");
   const [anchorPreset, setAnchorPreset] = useState(() => recommendedAnchorPresetId(supportedPlacements[0] ?? "pdp"));
   const [customAnchor, setCustomAnchor] = useState("");
   const [renderMode, setRenderMode] = useState<RenderMode>("inline");
@@ -169,10 +171,14 @@ export function PlacementEditor({
     setAdding(true);
     setError(null);
     try {
+      const resolvedValues =
+        condType === "product"
+          ? values
+          : valuesText.split(",").map((v) => v.trim()).filter(Boolean);
       const conditions =
         condType === "all"
           ? []
-          : [{ type: condType, op: "in" as const, values: values.split(",").map((v) => v.trim()).filter(Boolean) }];
+          : [{ type: condType, op: "in" as const, values: resolvedValues }];
       const anchor = anchorApplies(renderMode) ? resolveAnchorValue(anchorPreset, customAnchor, location) : null;
       const created = await api.createPlacement(blockId, {
         location,
@@ -183,7 +189,8 @@ export function PlacementEditor({
         enabled: true,
       });
       setPlacements((p) => [...p, created]);
-      setValues("");
+      setValues([]);
+      setValuesText("");
       setCondType("all");
       setAnchorPreset(recommendedAnchorPresetId(location));
       setCustomAnchor("");
@@ -267,7 +274,7 @@ export function PlacementEditor({
               ))}
             </SelectContent>
           </Select>
-          <Select value={condType} onValueChange={(v) => setCondType(v as typeof condType)}>
+          <Select value={condType} onValueChange={(v) => { setCondType(v as typeof condType); setValues([]); setValuesText(""); }}>
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todas las páginas</SelectItem>
@@ -277,8 +284,15 @@ export function PlacementEditor({
             </SelectContent>
           </Select>
         </div>
-        {condType !== "all" && (
-          <Input placeholder="IDs/valores separados por coma" value={values} onChange={(e) => setValues(e.target.value)} />
+        {condType === "product" && (
+          <ProductIdPicker value={values} onChange={setValues} placeholder="Buscar productos…" />
+        )}
+        {(condType === "category" || condType === "tag") && (
+          <Input
+            placeholder="IDs separados por coma"
+            value={valuesText}
+            onChange={(e) => setValuesText(e.target.value)}
+          />
         )}
         <div>
           <Label className="mb-2 block text-xs text-[var(--muted-foreground)]">Cómo se muestra</Label>

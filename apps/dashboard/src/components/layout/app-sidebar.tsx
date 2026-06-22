@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Blocks, Workflow, Gauge, Store, X } from "lucide-react";
+import { Blocks, Workflow, Gauge, Store, X, BarChart3 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { StoreInfo } from "@/lib/store-service";
 import { cn } from "@/lib/utils";
 
 const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/blocks", label: "Widgets", icon: Blocks },
+  { href: "/metrics", label: "Métricas", icon: BarChart3 },
   { href: "/automations", label: "Automatizaciones", icon: Workflow },
   { href: "/usage", label: "Uso & plan", icon: Gauge },
 ];

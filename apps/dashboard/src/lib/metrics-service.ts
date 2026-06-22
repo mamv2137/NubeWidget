@@ -26,3 +26,77 @@ export async function getMetrics(
     return rows as MetricsPoint[];
   });
 }
+
+export interface BlockMetricRow {
+  blockInstanceId: string;
+  name: string;
+  definitionKey: string;
+  views: number;
+  clicks: number;
+  cartAdds: number;
+  ctr: number;
+}
+
+/** Per-block aggregate for the metrics dashboard. */
+export async function getBlockMetricsBreakdown(
+  storeId: string,
+  opts: { from: string; to: string },
+): Promise<BlockMetricRow[]> {
+  return withStore(storeId, async (tx) => {
+    const rollups = await tx
+      .select({
+        blockInstanceId: schema.eventRollupsDaily.blockInstanceId,
+        eventType: schema.eventRollupsDaily.eventType,
+        count: schema.eventRollupsDaily.count,
+      })
+      .from(schema.eventRollupsDaily)
+      .where(
+        and(
+          eq(schema.eventRollupsDaily.storeId, storeId),
+          gte(schema.eventRollupsDaily.day, opts.from),
+          lte(schema.eventRollupsDaily.day, opts.to),
+        ),
+      );
+
+    // Get block instance names
+    const blockIds = [...new Set(rollups.map((r) => r.blockInstanceId))];
+    const blocks =
+      blockIds.length > 0
+        ? await tx
+            .select({
+              id: schema.blockInstances.id,
+              name: schema.blockInstances.name,
+              definitionKey: schema.blockInstances.definitionKey,
+            })
+            .from(schema.blockInstances)
+            .where(eq(schema.blockInstances.storeId, storeId))
+        : [];
+
+    const blockMap = new Map(blocks.map((b) => [b.id, b]));
+
+    // Aggregate by block
+    const agg = new Map<string, { views: number; clicks: number; cartAdds: number }>();
+    for (const row of rollups) {
+      const entry = agg.get(row.blockInstanceId) ?? { views: 0, clicks: 0, cartAdds: 0 };
+      if (row.eventType === "block_viewed") entry.views += row.count;
+      if (row.eventType === "block_clicked") entry.clicks += row.count;
+      if (row.eventType === "assisted_add_to_cart") entry.cartAdds += row.count;
+      agg.set(row.blockInstanceId, entry);
+    }
+
+    return Array.from(agg.entries())
+      .map(([id, counts]) => {
+        const block = blockMap.get(id);
+        return {
+          blockInstanceId: id,
+          name: block?.name ?? "Widget eliminado",
+          definitionKey: block?.definitionKey ?? "—",
+          views: counts.views,
+          clicks: counts.clicks,
+          cartAdds: counts.cartAdds,
+          ctr: counts.views > 0 ? Math.round((counts.clicks / counts.views) * 1000) / 10 : 0,
+        };
+      })
+      .sort((a, b) => b.views - a.views);
+  });
+}
