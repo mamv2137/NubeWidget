@@ -26,48 +26,21 @@ function saveWishlist(ids: Set<string>): void {
 }
 
 /**
- * Find the product image gallery container.
+ * Product Wishlist renderer.
  *
- * Tiendanube themes wrap their Swiper gallery in a container element. We search
- * the full document (NOT `root` — the widget anchor is elsewhere in the page)
- * trying the most common theme class patterns in order of specificity.
+ * The recommended placement is a Nube SDK image slot, e.g.:
+ *   data-nubesdk-slot="product_detail_image_top_right"
  *
- * For Swiper-based themes the structure is typically:
- *   .js-product-main-images (or similar)
- *     └── .swiper[-container]
- *           └── .swiper-wrapper
- *                 └── .swiper-slide
- *                       └── a > img
+ * Those slots are already `position:absolute; z-index:999` inside the Swiper
+ * gallery — the theme handles all positioning. The runtime appends `root`
+ * inside the slot, so the button just needs to sit as a normal child of root.
  *
- * We want to position the button inside the outermost fixed-size wrapper so it
- * stays in the same spot regardless of which slide is active.
+ * No absolute positioning is applied on the button itself.
  */
-function findImageContainer(): HTMLElement | null {
-  const selectors = [
-    // Tiendanube-specific wrappers
-    ".js-product-main-images",
-    "[data-product-images]",
-    ".product-gallery",
-    ".product__images",
-    ".product__image-wrapper",
-    ".product-image-container",
-    // Swiper root (last resort — may be too wide if the theme has multiple swipers)
-    ".swiper",
-    ".swiper-container",
-  ];
-
-  for (const sel of selectors) {
-    const el = document.querySelector<HTMLElement>(sel);
-    if (el) return el;
-  }
-  return null;
-}
-
 export const renderProductWishlist: RenderFn = (root: HTMLElement, block: RenderableBlock, emit: BlockEmit) => {
   const cfg = block.config as Config;
   const activeColor = cfg.activeColor ?? "#e11d48";
   const label = cfg.label ?? "Agregar a favoritos";
-  const variant = block.structural_variant ?? "default";
 
   // Resolve product ID from theme-injected attributes
   const productId =
@@ -75,15 +48,9 @@ export const renderProductWishlist: RenderFn = (root: HTMLElement, block: Render
     document.querySelector<HTMLElement>("[data-store-product-id]")?.dataset["storeProductId"] ??
     "";
 
-  // The button is injected into the image gallery, not into the placement anchor.
-  // Collapse root so it takes no space at its placement location.
-  root.style.cssText = "display:none!important";
-
-  const posClass = variant === "bottom-right" ? "nw-wish-br" : "nw-wish-tr";
-
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.className = `nw-wish-btn ${posClass}`;
+  btn.className = "nw-wish-btn";
   btn.setAttribute("aria-label", label);
   btn.title = label;
 
@@ -112,21 +79,6 @@ export const renderProductWishlist: RenderFn = (root: HTMLElement, block: Render
     emit("block_clicked", { action: "wishlist_toggle", product_id: productId, active });
   });
 
-  const container = findImageContainer();
-
-  if (container) {
-    // Make the container the positioning context for the absolute button
-    if (getComputedStyle(container).position === "static") {
-      container.style.position = "relative";
-    }
-    container.appendChild(btn);
-  } else {
-    // Fallback: couldn't find the gallery — append to body with fixed position so it's
-    // at least visible rather than silently dropped.
-    console.warn("[nubewidgets] product-wishlist: no image container found, falling back to body");
-    btn.style.cssText += ";position:fixed;top:80px;right:16px;z-index:9999";
-    document.body.appendChild(btn);
-  }
-
+  root.appendChild(btn);
   emit("block_viewed", { product_id: productId });
 };

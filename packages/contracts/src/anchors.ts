@@ -49,7 +49,7 @@ function slotToPreset(slot: NubeSlotDefinition, recommended = false): AnchorPres
     description: slot.description,
     selector: nubeSlotSelector(slot.id),
     kind: "sdk",
-    recommended,
+    recommended: recommended || slot.recommended,
   };
 }
 

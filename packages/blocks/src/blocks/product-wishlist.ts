@@ -23,8 +23,7 @@ export const productWishlist: BlockDefinition<ProductWishlistConfig> = {
   ],
   supportedPlacements: ["pdp", "global"],
   structuralVariants: [
-    { value: "default", label: "Esquina superior derecha" },
-    { value: "bottom-right", label: "Esquina inferior derecha" },
+    { value: "default", label: "Estándar" },
   ],
   editableElements: [{ id: "btn", label: "Botón corazón" }],
   emittedEvents: ["block_viewed", "block_clicked"],

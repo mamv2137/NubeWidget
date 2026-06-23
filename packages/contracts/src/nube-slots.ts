@@ -11,10 +11,59 @@ export interface NubeSlotDefinition {
   id: string;
   label: string;
   description: string;
+  recommended?: boolean;
 }
 
 /** Slots available on the product (PDP) page. */
 export const NUBE_PDP_SLOTS: NubeSlotDefinition[] = [
+  // ── Image overlay slots (position: absolute inside the Swiper gallery) ──────
+  {
+    id: "product_detail_image_top_left",
+    label: "Imagen — esquina superior izquierda",
+    description: "Slot sobre la imagen del producto, esquina superior izquierda. Ideal para badges o botón de favoritos.",
+  },
+  {
+    id: "product_detail_image_top_center",
+    label: "Imagen — borde superior centro",
+    description: "Slot sobre la imagen del producto, centrado en el borde superior.",
+  },
+  {
+    id: "product_detail_image_top_right",
+    label: "Imagen — esquina superior derecha",
+    description: "Slot sobre la imagen del producto, esquina superior derecha. Posición más común para favoritos/wishlist.",
+    recommended: true,
+  },
+  {
+    id: "product_detail_image_center_left",
+    label: "Imagen — borde izquierdo centro",
+    description: "Slot sobre la imagen del producto, centrado en el borde izquierdo.",
+  },
+  {
+    id: "product_detail_image_center_center",
+    label: "Imagen — centro",
+    description: "Slot sobre la imagen del producto, al centro. Útil para overlays de video o CTA.",
+  },
+  {
+    id: "product_detail_image_center_right",
+    label: "Imagen — borde derecho centro",
+    description: "Slot sobre la imagen del producto, centrado en el borde derecho.",
+  },
+  {
+    id: "product_detail_image_bottom_left",
+    label: "Imagen — esquina inferior izquierda",
+    description: "Slot sobre la imagen del producto, esquina inferior izquierda.",
+  },
+  {
+    id: "product_detail_image_bottom_center",
+    label: "Imagen — borde inferior centro",
+    description: "Slot sobre la imagen del producto, centrado en el borde inferior. Útil para barras de acción.",
+  },
+  {
+    id: "product_detail_image_bottom_right",
+    label: "Imagen — esquina inferior derecha",
+    description: "Slot sobre la imagen del producto, esquina inferior derecha.",
+  },
+  // ── Content slots ────────────────────────────────────────────────────────────
   {
     id: "after_product_description",
     label: "Después de la descripción",
