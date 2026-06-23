@@ -1,11 +1,21 @@
 import { Eye, MousePointerClick, ShoppingCart, TrendingUp } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { requireStorePage } from "@/lib/session";
-import { getBlockMetricsBreakdown, getMetrics } from "@/lib/metrics-service";
+import { getBlockMetricsBreakdown, getMetrics, type BlockMetricRow } from "@/lib/metrics-service";
 import { MetricsChart } from "./metrics-chart";
 import type { ChartDataPoint } from "@/components/ui/chart";
 
 export const dynamic = "force-dynamic";
+
+function StatusBadge({ status }: { status: BlockMetricRow["status"] }) {
+  if (status === "active")
+    return <Badge variant="outline" className="border-green-200 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-950 dark:text-green-400">Activo</Badge>;
+  if (status === "inactive")
+    return <Badge variant="outline" className="border-yellow-200 bg-yellow-50 text-yellow-700 dark:border-yellow-800 dark:bg-yellow-950 dark:text-yellow-400">Pausado</Badge>;
+  // null → block was hard-deleted
+  return <Badge variant="outline" className="border-[var(--border)] text-[var(--muted-foreground)]">Eliminado</Badge>;
+}
 
 function dateRange(days: number) {
   const to = new Date();
@@ -120,6 +130,7 @@ export default async function MetricsPage() {
                 <thead>
                   <tr className="border-b text-left text-xs text-[var(--muted-foreground)]">
                     <th className="px-6 py-3 font-medium">Widget</th>
+                    <th className="px-4 py-3 font-medium">Estado</th>
                     <th className="px-4 py-3 font-medium text-right">Vistas</th>
                     <th className="px-4 py-3 font-medium text-right">Clics</th>
                     <th className="px-4 py-3 font-medium text-right">CTR</th>
@@ -130,8 +141,17 @@ export default async function MetricsPage() {
                   {breakdown.map((row) => (
                     <tr key={row.blockInstanceId} className="border-b last:border-0 hover:bg-[var(--muted)]/40">
                       <td className="px-6 py-3">
-                        <div className="font-medium">{row.name}</div>
-                        <div className="text-xs text-[var(--muted-foreground)]">{row.definitionKey}</div>
+                        {row.name ? (
+                          <div className="font-medium">{row.name}</div>
+                        ) : (
+                          <div className="font-mono text-xs text-[var(--muted-foreground)]">{row.blockInstanceId.slice(0, 8)}…</div>
+                        )}
+                        {row.definitionKey && (
+                          <div className="text-xs text-[var(--muted-foreground)]">{row.definitionKey}</div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={row.status} />
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums">{fmt(row.views)}</td>
                       <td className="px-4 py-3 text-right tabular-nums">{fmt(row.clicks)}</td>

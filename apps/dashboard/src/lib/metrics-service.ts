@@ -29,8 +29,11 @@ export async function getMetrics(
 
 export interface BlockMetricRow {
   blockInstanceId: string;
-  name: string;
-  definitionKey: string;
+  /** null when the block instance no longer exists in the DB (hard-deleted). */
+  name: string | null;
+  definitionKey: string | null;
+  /** "active" | "inactive" from the DB enum, or null when the instance was deleted. */
+  status: "active" | "inactive" | null;
   views: number;
   clicks: number;
   cartAdds: number;
@@ -67,6 +70,7 @@ export async function getBlockMetricsBreakdown(
               id: schema.blockInstances.id,
               name: schema.blockInstances.name,
               definitionKey: schema.blockInstances.definitionKey,
+              status: schema.blockInstances.status,
             })
             .from(schema.blockInstances)
             .where(eq(schema.blockInstances.storeId, storeId))
@@ -89,8 +93,9 @@ export async function getBlockMetricsBreakdown(
         const block = blockMap.get(id);
         return {
           blockInstanceId: id,
-          name: block?.name ?? "Widget eliminado",
-          definitionKey: block?.definitionKey ?? "—",
+          name: block?.name ?? null,
+          definitionKey: block?.definitionKey ?? null,
+          status: block?.status ?? null,
           views: counts.views,
           clicks: counts.clicks,
           cartAdds: counts.cartAdds,

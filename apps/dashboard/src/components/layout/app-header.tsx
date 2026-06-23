@@ -3,7 +3,7 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PanelLeft, Menu } from "lucide-react";
+import { PanelLeft, Menu, LogOut } from "lucide-react";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -18,6 +18,7 @@ const LABELS: Record<string, string> = {
   new: "Nuevo widget",
   automations: "Automatizaciones",
   usage: "Uso & plan",
+  metrics: "Métricas",
 };
 
 function label(segment: string): string {
@@ -85,6 +86,18 @@ export function AppHeader({
           ))}
         </BreadcrumbList>
       </Breadcrumb>
+
+      <form action="/api/auth/logout" method="POST" className="ml-auto">
+        <button
+          type="submit"
+          title="Cerrar sesión"
+          aria-label="Cerrar sesión"
+          className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          <LogOut className="size-3.5" />
+          <span className="hidden sm:inline">Salir</span>
+        </button>
+      </form>
     </header>
   );
 }
