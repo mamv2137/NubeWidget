@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto";
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 import { eq, schema, withSystem } from "@nube/db";
 import { verifyWebhookHmac } from "@nube/tiendanube";
 import { logger } from "@nube/observability";
 import { env } from "@/lib/env";
-import { markStoreUninstalled } from "@/lib/provisioning";
+import { markStoreUninstalled, resolveActiveStoreId } from "@/lib/provisioning";
+import { syncOrder } from "@/lib/orders-sync-service";
+
+const ORDER_EVENTS = new Set(["order/created", "order/paid", "order/updated"]);
 
 export const runtime = "nodejs";
 
@@ -65,6 +68,21 @@ export async function POST(req: NextRequest) {
 
   if (tnEvent === "app/uninstalled" && tnStoreId) {
     await markStoreUninstalled(tnStoreId);
+  }
+
+  // Project orders for revenue + widget attribution. Done after the response so a slow
+  // REST detail fetch never delays the webhook ack; failures are logged, not retried
+  // (the raw payload stays in webhook_events for later backfill).
+  if (ORDER_EVENTS.has(tnEvent) && tnStoreId && body.id != null) {
+    const tnOrderId = String(body.id);
+    after(async () => {
+      try {
+        const storeId = await resolveActiveStoreId(tnStoreId);
+        if (storeId) await syncOrder(storeId, tnOrderId);
+      } catch (err) {
+        log.error("order sync failed", { err, tn_event: tnEvent, tn_order_id: tnOrderId });
+      }
+    });
   }
 
   await withSystem((tx) =>

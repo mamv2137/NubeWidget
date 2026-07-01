@@ -25,7 +25,7 @@ export default async function BlocksPage() {
           </p>
         </div>
         <Button asChild>
-          <Link href="/blocks/new">
+          <Link href="/app/widgets/new">
             <Plus className="size-4" /> Nuevo widget
           </Link>
         </Button>
@@ -36,7 +36,7 @@ export default async function BlocksPage() {
           <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
             <p className="text-[var(--muted-foreground)]">Todavía no creaste ningún widget.</p>
             <Button asChild>
-              <Link href="/blocks/new">
+              <Link href="/app/widgets/new">
                 <Plus className="size-4" /> Crear mi primer widget
               </Link>
             </Button>
@@ -54,7 +54,7 @@ export default async function BlocksPage() {
                     <p className="mt-1 text-xs text-[var(--muted-foreground)]">{def?.name ?? b.definitionKey}</p>
                     {!b.hasPlacement && (
                       <Link
-                        href={`/blocks/${b.id}?tab=ubicacion`}
+                        href={`/app/widgets/${b.id}?step=ubicacion`}
                         className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700 hover:bg-amber-100"
                         title="Este widget no tiene una ubicación configurada, así que no se muestra en la tienda."
                       >
@@ -70,7 +70,7 @@ export default async function BlocksPage() {
                   <BlockStatusToggle id={b.id} active={b.status === "active"} />
                   <div className="flex items-center gap-1">
                     <Button asChild variant="outline" size="sm">
-                      <Link href={`/blocks/${b.id}`}>Editar</Link>
+                      <Link href={`/app/widgets/${b.id}`}>Editar</Link>
                     </Button>
                     <DeleteBlockButton id={b.id} name={b.name} />
                   </div>

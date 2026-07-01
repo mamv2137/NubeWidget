@@ -1,15 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Maximize2, Minimize2 } from "lucide-react";
+import { Loader2, Maximize2, Minimize2, Smartphone, Tablet, Monitor } from "lucide-react";
 import type { ElementStyles, RenderableBlock, ThemeTokens } from "@nube/contracts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { api } from "@/lib/client";
 
-export type PreviewCanvasMode = "isolated" | "context";
 export type PreviewViewport = 375 | 768 | 1280;
 
 export interface RuntimePreviewProps {
@@ -22,29 +20,14 @@ export interface RuntimePreviewProps {
   selectedAtomId?: string | null;
   /** called when an atom is clicked in the preview (element inspector selection). */
   onSelectElement?: (atomId: string) => void;
-  placementAnchor?: string | null;
-  placementId?: string | null;
-  placementPriority?: number;
-  onPlacementAnchorChange?: (anchor: string | null) => void | Promise<void>;
-  onPlacementsRefresh?: () => void;
+  /** show the "modal abierto" toggle only for widgets that actually render a modal. */
+  supportsModal?: boolean;
 }
 
-interface ContextBlock {
-  id: string;
-  name: string;
-  definitionKey: string;
-  structuralVariant: string;
-  theme: ThemeTokens;
-  config: Record<string, unknown>;
-  placementId: string;
-  priority: number;
-  anchor?: string | null;
-}
-
-const VIEWPORTS: { w: PreviewViewport; label: string }[] = [
-  { w: 375, label: "375" },
-  { w: 768, label: "768" },
-  { w: 1280, label: "1280" },
+const VIEWPORTS: { w: PreviewViewport; label: string; Icon: typeof Smartphone }[] = [
+  { w: 375, label: "Celular", Icon: Smartphone },
+  { w: 768, label: "Tablet", Icon: Tablet },
+  { w: 1280, label: "Escritorio", Icon: Monitor },
 ];
 
 const ISOLATED_ANCHOR = "#nw-isolated-anchor";
@@ -55,8 +38,6 @@ function toRenderable(
   variant: string,
   theme: ThemeTokens,
   config: Record<string, unknown>,
-  priority: number,
-  anchor?: string | null,
   elementStyles?: ElementStyles,
 ): RenderableBlock {
   return {
@@ -65,69 +46,20 @@ function toRenderable(
     structural_variant: variant,
     theme,
     config,
-    priority,
+    priority: 10,
     render_mode: "inline",
+    anchor: ISOLATED_ANCHOR,
     ...(elementStyles && Object.keys(elementStyles).length ? { element_styles: elementStyles } : {}),
-    ...(anchor ? { anchor } : {}),
   };
-}
-
-function priorityFromOrder(id: string, orderIds: string[]): number {
-  const idx = orderIds.indexOf(id);
-  if (idx === -1) return 0;
-  return (orderIds.length - idx) * 10;
-}
-
-function defaultOrderIds(blocks: ContextBlock[], primaryId: string): string[] {
-  const all = [...blocks];
-  if (!all.some((b) => b.id === primaryId)) {
-    all.push({
-      id: primaryId,
-      name: "Este bloque",
-      definitionKey: "",
-      structuralVariant: "",
-      theme: {} as ThemeTokens,
-      config: {},
-      placementId: "",
-      priority: 0,
-    });
-  }
-  return all.sort((a, b) => b.priority - a.priority).map((b) => b.id);
 }
 
 export function RuntimePreview(props: RuntimePreviewProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const readyRef = useRef(false);
   const [loading, setLoading] = useState(true);
-  const [canvasMode, setCanvasMode] = useState<PreviewCanvasMode>("isolated");
   const [viewport, setViewport] = useState<PreviewViewport>(375);
   const [modalPreviewOpen, setModalPreviewOpen] = useState(false);
-  const [contextBlocks, setContextBlocks] = useState<ContextBlock[]>([]);
-  const [enabledIds, setEnabledIds] = useState<Set<string>>(new Set());
   const [fullscreen, setFullscreen] = useState(false);
-  const [orderIds, setOrderIds] = useState<string[]>([]);
-
-  const loadContext = useCallback(
-    (opts?: { preserveOrder?: boolean; orderOverride?: string[] }) => {
-      api
-        .previewContext()
-        .then((r) => {
-          setContextBlocks(r.blocks);
-          setEnabledIds(new Set(r.blocks.map((b) => b.id)));
-          if (opts?.orderOverride) {
-            setOrderIds(opts.orderOverride);
-          } else if (!opts?.preserveOrder) {
-            setOrderIds(defaultOrderIds(r.blocks, props.instanceId));
-          }
-        })
-        .catch(() => setContextBlocks([]));
-    },
-    [props.instanceId],
-  );
-
-  useEffect(() => {
-    loadContext();
-  }, [loadContext]);
 
   useEffect(() => {
     if (!fullscreen) return;
@@ -138,96 +70,34 @@ export function RuntimePreview(props: RuntimePreviewProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [fullscreen]);
 
-  const blockById = useMemo(() => {
-    const map = new Map<string, ContextBlock>();
-    for (const b of contextBlocks) map.set(b.id, b);
-    return map;
-  }, [contextBlocks]);
-
-  const effectiveOrder = orderIds.length ? orderIds : defaultOrderIds(contextBlocks, props.instanceId);
-
   const previewLayout = fullscreen || viewport >= 768 ? "desktop" : "mobile";
   const effectiveViewport: PreviewViewport = fullscreen ? 1280 : viewport;
 
-  const blocksPayload = useMemo(() => {
-    const primaryAnchor =
-      canvasMode === "isolated" ? ISOLATED_ANCHOR : props.placementAnchor || undefined;
-
-    const primary = toRenderable(
-      props.instanceId,
-      props.definitionKey,
-      props.variant,
-      props.theme,
-      props.config,
-      priorityFromOrder(props.instanceId, effectiveOrder),
-      primaryAnchor,
-      props.elementStyles,
-    );
-
-    if (canvasMode === "isolated") return [primary];
-
-    const visibleIds = new Set([
-      props.instanceId,
-      ...contextBlocks.filter((b) => b.id !== props.instanceId && enabledIds.has(b.id)).map((b) => b.id),
-    ]);
-
-    const blocks: RenderableBlock[] = [];
-    for (const id of effectiveOrder) {
-      if (!visibleIds.has(id)) continue;
-      if (id === props.instanceId) {
-        blocks.push(primary);
-        continue;
-      }
-      const b = blockById.get(id);
-      if (!b) continue;
-      blocks.push(
-        toRenderable(
-          b.id,
-          b.definitionKey,
-          b.structuralVariant,
-          b.theme,
-          b.config as Record<string, unknown>,
-          priorityFromOrder(b.id, effectiveOrder),
-          b.anchor || undefined,
-        ),
-      );
-    }
-
-    for (const id of visibleIds) {
-      if (blocks.some((b) => b.instance_id === id)) continue;
-      if (id === props.instanceId) {
-        blocks.push(primary);
-        continue;
-      }
-      const b = blockById.get(id);
-      if (!b) continue;
-      blocks.push(
-        toRenderable(
-          b.id,
-          b.definitionKey,
-          b.structuralVariant,
-          b.theme,
-          b.config as Record<string, unknown>,
-          priorityFromOrder(b.id, effectiveOrder),
-          b.anchor || undefined,
-        ),
-      );
-    }
-
-    return blocks;
-  }, [canvasMode, contextBlocks, enabledIds, props, effectiveOrder, blockById]);
+  const blocksPayload = useMemo<RenderableBlock[]>(
+    () => [
+      toRenderable(
+        props.instanceId,
+        props.definitionKey,
+        props.variant,
+        props.theme,
+        props.config,
+        props.elementStyles,
+      ),
+    ],
+    [props.instanceId, props.definitionKey, props.variant, props.theme, props.config, props.elementStyles],
+  );
 
   const messagePayload = useMemo(
     () =>
       JSON.stringify({
-        mode: canvasMode,
+        mode: "isolated",
         layout: previewLayout,
         blocks: blocksPayload,
         primaryId: props.instanceId,
-        modalOpen: modalPreviewOpen,
+        modalOpen: props.supportsModal ? modalPreviewOpen : false,
         selectedAtomId: props.selectedAtomId ?? null,
       }),
-    [canvasMode, previewLayout, blocksPayload, props.instanceId, modalPreviewOpen, props.selectedAtomId],
+    [previewLayout, blocksPayload, props.instanceId, props.supportsModal, modalPreviewOpen, props.selectedAtomId],
   );
 
   const postToIframe = useCallback((message: unknown) => {
@@ -268,53 +138,35 @@ export function RuntimePreview(props: RuntimePreviewProps) {
     return () => window.clearTimeout(timer);
   }, [messagePayload, postUpdate]);
 
-  const siblingToggles = contextBlocks.filter((b) => b.id !== props.instanceId);
-
   const toolbar = (
     <div className="flex shrink-0 flex-wrap items-center gap-2 rounded-lg border bg-white p-2">
       <div className="flex rounded-md border p-0.5">
-        <Button
-          type="button"
-          size="sm"
-          variant={canvasMode === "isolated" ? "secondary" : "ghost"}
-          className="h-7 text-xs"
-          onClick={() => setCanvasMode("isolated")}
-        >
-          Aislado
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={canvasMode === "context" ? "secondary" : "ghost"}
-          className="h-7 text-xs"
-          onClick={() => setCanvasMode("context")}
-        >
-          Contexto PDP
-        </Button>
-      </div>
-
-      <div className="flex rounded-md border p-0.5">
-        {VIEWPORTS.map(({ w, label }) => (
+        {VIEWPORTS.map(({ w, label, Icon }) => (
           <Button
             key={w}
             type="button"
             size="sm"
             variant={effectiveViewport === w ? "secondary" : "ghost"}
-            className="h-7 min-w-12 px-2 text-xs tabular-nums"
+            className="h-7 gap-1.5 px-2.5 text-xs"
             disabled={fullscreen && w !== 1280}
             onClick={() => setViewport(w)}
+            title={label}
+            aria-label={label}
           >
-            {label}
+            <Icon className="size-3.5" />
+            <span className="hidden sm:inline">{label}</span>
           </Button>
         ))}
       </div>
 
-      <div className="flex items-center gap-2 border-l pl-2">
-        <Switch id="modal-open" checked={modalPreviewOpen} onCheckedChange={setModalPreviewOpen} />
-        <Label htmlFor="modal-open" className="cursor-pointer text-xs">
-          Modal abierto
-        </Label>
-      </div>
+      {props.supportsModal && (
+        <div className="flex items-center gap-2 border-l pl-2">
+          <Switch id="modal-open" checked={modalPreviewOpen} onCheckedChange={setModalPreviewOpen} />
+          <Label htmlFor="modal-open" className="cursor-pointer text-xs">
+            Ver modal abierto
+          </Label>
+        </div>
+      )}
 
       <Button
         type="button"
@@ -328,43 +180,6 @@ export function RuntimePreview(props: RuntimePreviewProps) {
       </Button>
     </div>
   );
-
-  const contextPanels =
-    canvasMode === "context" ? (
-      <div className="space-y-3">
-        {siblingToggles.length > 0 && (
-          <div className="rounded-lg border bg-white p-3">
-            <p className="mb-2 text-xs font-medium text-[var(--muted-foreground)]">Otros bloques PDP activos</p>
-            <div className="flex flex-wrap gap-2">
-              {siblingToggles.map((b) => (
-                <label
-                  key={b.id}
-                  className={cn(
-                    "flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs",
-                    enabledIds.has(b.id) && "border-[var(--primary)] bg-[var(--accent)]",
-                  )}
-                >
-                  <input
-                    type="checkbox"
-                    className="size-3.5 accent-[var(--primary)]"
-                    checked={enabledIds.has(b.id)}
-                    onChange={(e) => {
-                      setEnabledIds((prev) => {
-                        const next = new Set(prev);
-                        if (e.target.checked) next.add(b.id);
-                        else next.delete(b.id);
-                        return next;
-                      });
-                    }}
-                  />
-                  {b.name}
-                </label>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    ) : null;
 
   const iframeFrame = (
     <div
@@ -388,7 +203,7 @@ export function RuntimePreview(props: RuntimePreviewProps) {
           fullscreen ? "h-full min-h-[560px]" : "w-full",
         )}
         style={{
-          width: fullscreen ? effectiveViewport : effectiveViewport,
+          width: effectiveViewport,
           maxWidth: "100%",
           height: fullscreen ? "100%" : 640,
           minHeight: fullscreen ? 560 : 480,
@@ -405,25 +220,7 @@ export function RuntimePreview(props: RuntimePreviewProps) {
       )}
     >
       {toolbar}
-
-      {fullscreen ? (
-        <div
-          className={cn(
-            "grid min-h-0 flex-1 gap-4 overflow-hidden",
-            canvasMode === "context" ? "grid-cols-[minmax(260px,320px)_1fr]" : "grid-cols-1",
-          )}
-        >
-          {canvasMode === "context" && (
-            <aside className="min-h-0 overflow-y-auto pr-1">{contextPanels}</aside>
-          )}
-          {iframeFrame}
-        </div>
-      ) : (
-        <>
-          {contextPanels}
-          {iframeFrame}
-        </>
-      )}
+      {iframeFrame}
     </div>
   );
 }

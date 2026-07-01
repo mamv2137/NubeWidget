@@ -5,6 +5,7 @@ export interface StoreInfo {
   tnStoreId: string;
   name: string;
   domain: string | null;
+  currency: string;
   planKey: string;
   status: string;
 }
@@ -18,6 +19,7 @@ export async function getStoreInfo(storeId: string): Promise<StoreInfo | null> {
         tnStoreId: schema.stores.tnStoreId,
         name: schema.stores.name,
         domain: schema.stores.domain,
+        currency: schema.stores.currency,
         planKey: schema.stores.planKey,
         status: schema.stores.status,
       })

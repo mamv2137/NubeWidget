@@ -1,6 +1,7 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, ChevronDown, Settings2 } from "lucide-react";
 import type { ThemeTokens } from "@nube/contracts";
 import type { ContentField, StructuralVariant } from "@nube/blocks";
 import { Label } from "@/components/ui/label";
@@ -41,6 +42,8 @@ export function StyleControls({
   function setToken<K extends keyof ThemeTokens>(key: K, value: ThemeTokens[K]) {
     onThemeChange({ ...theme, [key]: value });
   }
+
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const textContrast = contrastRatio(theme.colors.text, theme.colors.bg);
   const ctaContrast = contrastRatio(theme.colors.accentText ?? "#ffffff", theme.colors.accent);
@@ -90,13 +93,27 @@ export function StyleControls({
         <ContrastHint label="Botón (texto / acento)" ratio={ctaContrast} />
       </section>
 
-      <section className="grid grid-cols-2 gap-3">
-        <EnumSelect label="Tipografía" value={theme.typography.fontFamily} options={ENUMS.fontFamily} onChange={(v) => setTypo("fontFamily", v)} />
-        <EnumSelect label="Peso títulos" value={theme.typography.headingWeight} options={ENUMS.weight} onChange={(v) => setTypo("headingWeight", v)} />
-        <EnumSelect label="Bordes (radius)" value={theme.radius} options={ENUMS.radius} onChange={(v) => setToken("radius", v as ThemeTokens["radius"])} />
-        <EnumSelect label="Espaciado" value={theme.spacing} options={ENUMS.spacing} onChange={(v) => setToken("spacing", v as ThemeTokens["spacing"])} />
-        <EnumSelect label="Sombra" value={theme.shadow} options={ENUMS.shadow} onChange={(v) => setToken("shadow", v as ThemeTokens["shadow"])} />
-        <EnumSelect label="Animación" value={theme.animation} options={ENUMS.animation} onChange={(v) => setToken("animation", v as ThemeTokens["animation"])} />
+      <section className="space-y-3">
+        <button
+          type="button"
+          onClick={() => setShowAdvanced((s) => !s)}
+          aria-expanded={showAdvanced}
+          className="flex w-full items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium text-[var(--muted-foreground)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--foreground)] cursor-pointer"
+        >
+          <Settings2 className="size-4" />
+          Ajustes avanzados
+          <ChevronDown className={cn("ml-auto size-4 transition-transform", showAdvanced && "rotate-180")} />
+        </button>
+        {showAdvanced && (
+          <div className="grid grid-cols-2 gap-3 rounded-md border border-dashed p-3">
+            <EnumSelect label="Tipografía" value={theme.typography.fontFamily} options={ENUMS.fontFamily} onChange={(v) => setTypo("fontFamily", v)} />
+            <EnumSelect label="Peso títulos" value={theme.typography.headingWeight} options={ENUMS.weight} onChange={(v) => setTypo("headingWeight", v)} />
+            <EnumSelect label="Bordes (radius)" value={theme.radius} options={ENUMS.radius} onChange={(v) => setToken("radius", v as ThemeTokens["radius"])} />
+            <EnumSelect label="Espaciado" value={theme.spacing} options={ENUMS.spacing} onChange={(v) => setToken("spacing", v as ThemeTokens["spacing"])} />
+            <EnumSelect label="Sombra" value={theme.shadow} options={ENUMS.shadow} onChange={(v) => setToken("shadow", v as ThemeTokens["shadow"])} />
+            <EnumSelect label="Animación" value={theme.animation} options={ENUMS.animation} onChange={(v) => setToken("animation", v as ThemeTokens["animation"])} />
+          </div>
+        )}
       </section>
     </div>
   );

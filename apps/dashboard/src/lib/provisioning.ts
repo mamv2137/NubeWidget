@@ -76,6 +76,19 @@ export async function provisionStoreFromCode(code: string): Promise<ProvisionRes
   return { storeId: store.id, tnStoreId };
 }
 
+/** Resolve our internal store id from a Tiendanube store id; null if unknown or uninstalled. */
+export async function resolveActiveStoreId(tnStoreId: string): Promise<string | null> {
+  return withSystem(async (tx) => {
+    const rows = await tx
+      .select({ id: schema.stores.id, status: schema.stores.status })
+      .from(schema.stores)
+      .where(eq(schema.stores.tnStoreId, tnStoreId))
+      .limit(1);
+    const row = rows[0];
+    return row && row.status === "active" ? row.id : null;
+  });
+}
+
 /** Mark a store uninstalled and invalidate its stored token. */
 export async function markStoreUninstalled(tnStoreId: string): Promise<void> {
   await withSystem((tx) =>

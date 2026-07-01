@@ -217,6 +217,70 @@ export const eventRollupsDaily = pgTable(
   ],
 );
 
+/* -------------------------------------------------------------- orders -- */
+/**
+ * Projection of Tiendanube orders, fed by the order webhooks (+ REST detail fetch).
+ * Money is stored in integer cents to keep aggregation exact. `placed_at` is the order's
+ * Tiendanube `created_at`, used to bucket revenue by period.
+ */
+export const orders = pgTable(
+  "orders",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    /** Tiendanube order id (their `id`), kept as text. */
+    tnOrderId: text("tn_order_id").notNull(),
+    /** Human order number shown to the merchant. */
+    number: text("number"),
+    currency: text("currency").notNull().default("ARS"),
+    totalCents: integer("total_cents").notNull().default(0),
+    /** Tiendanube payment_status: paid | pending | refunded | … */
+    paymentStatus: text("payment_status"),
+    /** Tiendanube order status: open | closed | cancelled. */
+    status: text("status"),
+    placedAt: timestamp("placed_at", { withTimezone: true }).notNull(),
+    raw: jsonb("raw").$type<Record<string, unknown>>(),
+    ingestedAt: timestamp("ingested_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("orders_store_tn_order_uq").on(t.storeId, t.tnOrderId),
+    index("orders_store_placed_idx").on(t.storeId, t.placedAt),
+  ],
+);
+
+/**
+ * One row per order line item. `attributed_block_instance_id` is filled at sync time when a
+ * widget's `assisted_add_to_cart` for the same product preceded the order within the
+ * attribution window — the basis for "assisted revenue per widget" (an estimate).
+ */
+export const orderItems = pgTable(
+  "order_items",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    tnProductId: text("tn_product_id"),
+    tnVariantId: text("tn_variant_id"),
+    quantity: integer("quantity").notNull().default(1),
+    unitPriceCents: integer("unit_price_cents").notNull().default(0),
+    lineTotalCents: integer("line_total_cents").notNull().default(0),
+    /** widget credited with assisting this line; null = organic / unattributed. */
+    attributedBlockInstanceId: uuid("attributed_block_instance_id"),
+    attributedAt: timestamp("attributed_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("order_items_store_idx").on(t.storeId),
+    index("order_items_order_idx").on(t.orderId),
+    index("order_items_attributed_idx").on(t.storeId, t.attributedBlockInstanceId),
+  ],
+);
+
 /* --------------------------------------------------------------- leads -- */
 export const leads = pgTable(
   "leads",
@@ -334,6 +398,8 @@ export type BlockInstanceRow = typeof blockInstances.$inferSelect;
 export type PlacementRow = typeof placements.$inferSelect;
 export type AutomationRow = typeof automations.$inferSelect;
 export type AutomationRunRow = typeof automationRuns.$inferSelect;
+export type OrderRow = typeof orders.$inferSelect;
+export type OrderItemRow = typeof orderItems.$inferSelect;
 
 // Re-export contract aliases used by consumers selecting from typed jsonb columns.
 export type {

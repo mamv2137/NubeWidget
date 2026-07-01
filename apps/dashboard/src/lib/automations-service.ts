@@ -11,6 +11,7 @@ export async function listRecipes(storeId: string) {
         name: schema.recipes.name,
         description: schema.recipes.description,
         trigger: schema.recipes.trigger,
+        conditions: schema.recipes.conditions,
         defaultActions: schema.recipes.defaultActions,
       })
       .from(schema.recipes),
@@ -26,6 +27,7 @@ export async function listAutomations(storeId: string) {
         recipeName: schema.recipes.name,
         blockInstanceId: schema.automations.blockInstanceId,
         actions: schema.automations.actions,
+        config: schema.automations.config,
         status: schema.automations.status,
         createdAt: schema.automations.createdAt,
       })

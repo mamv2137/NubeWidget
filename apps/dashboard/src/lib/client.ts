@@ -1,6 +1,9 @@
 import type {
+  ActionSpec,
   CreateBlockInstanceInput,
   MetricsPoint,
+  RecipeCondition,
+  RecipeTrigger,
   TargetingRule,
   ThemeTokens,
   UpdateBlockInstanceInput,
@@ -70,10 +73,15 @@ export const api = {
     if (params.block_instance_id) qs.set("block_instance_id", params.block_instance_id);
     return fetchJson<{ points: MetricsPoint[] }>(`/api/metrics?${qs.toString()}`);
   },
+  blocks: () => fetchJson<{ blocks: BlockSummary[] }>("/api/blocks"),
   recipes: () => fetchJson<{ recipes: RecipeDTO[] }>("/api/recipes"),
   automations: () => fetchJson<{ automations: AutomationDTO[] }>("/api/automations"),
-  createAutomation: (input: { recipe_key: string; block_instance_id?: string }) =>
-    fetchJson<{ id: string }>("/api/automations", { method: "POST", body: JSON.stringify(input) }),
+  createAutomation: (input: {
+    recipe_key: string;
+    block_instance_id?: string;
+    actionsOverride?: ActionSpec[];
+    config?: Record<string, unknown>;
+  }) => fetchJson<{ id: string }>("/api/automations", { method: "POST", body: JSON.stringify(input) }),
   setAutomationStatus: (id: string, status: "active" | "paused") =>
     fetchJson<{ id: string }>(`/api/automations/${id}`, { method: "PATCH", body: JSON.stringify({ status }) }),
   deleteAutomation: (id: string) =>
@@ -92,25 +100,54 @@ export interface ProductOption {
   variants?: { id: string; label: string; price?: string }[];
 }
 
+/** Minimal widget identity used by the automation scope selector. */
+export interface BlockSummary {
+  id: string;
+  name: string;
+  definitionKey: string;
+  status: "active" | "inactive" | string;
+  hasPlacement?: boolean;
+}
+
 export interface RecipeDTO {
   key: string;
   name: string;
   description: string | null;
+  trigger: RecipeTrigger;
+  conditions: RecipeCondition[];
+  defaultActions: ActionSpec[];
 }
 export interface AutomationDTO {
   id: string;
   recipeKey: string;
   recipeName: string;
+  blockInstanceId: string | null;
   status: "active" | "paused";
-  actions: { type: string }[];
+  actions: ActionSpec[];
+  config?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface RunActionDTO {
+  actionType: string;
+  status: string;
+  executedAt?: string;
+}
+export interface RunContextDTO {
+  visitor_id?: string;
+  session_id?: string;
+  event_type?: string;
+  product_id?: string;
 }
 export interface RunDTO {
   id: string;
   recipeName: string;
   status: "running" | "completed" | "failed";
   startedAt: string;
+  finishedAt: string | null;
+  context: RunContextDTO | null;
   error: string | null;
-  actions: { actionType: string; status: string }[];
+  actions: RunActionDTO[];
 }
 
 export interface PlacementDTO {

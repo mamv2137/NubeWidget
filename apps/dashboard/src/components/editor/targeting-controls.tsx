@@ -108,9 +108,9 @@ export function TargetingControls({
   return (
     <div className="space-y-3">
       <div className="rounded-md border bg-[var(--muted)]/40 p-3 text-xs text-[var(--muted-foreground)]">
-        <strong className="text-[var(--foreground)]">Targeting client-side:</strong> el runtime evalúa esta regla
-        en el navegador, incluso cuando el grid de productos se actualiza dinámicamente (scroll infinito, filtros AJAX).
-        Complementa las condiciones de ubicación (server-side).
+        <strong className="text-[var(--foreground)]">Reglas dinámicas:</strong> se evalúan en vivo en el navegador,
+        útiles en páginas de listado donde los productos cargan con scroll infinito o filtros. Para la mayoría de los
+        widgets de producto no hace falta tocarlas.
       </div>
 
       <div className="space-y-2">

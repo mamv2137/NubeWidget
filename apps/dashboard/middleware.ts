@@ -60,6 +60,6 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  // Protect all (app) routes. Route-group parentheses are not part of the URL.
-  matcher: ["/blocks/:path*", "/automations/:path*", "/usage", "/metrics"],
+  // Protect the whole dashboard, which lives under the /app segment.
+  matcher: ["/app", "/app/:path*"],
 };

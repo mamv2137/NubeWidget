@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2, Plus, Loader2, ChevronDown, ChevronUp } from "lucide-react";
 import { ANCHOR_PRESETS, anchorPresetId, anchorPresetLabel, recommendedAnchorPresetId, type PlacementLocation } from "@nube/contracts";
 import { Button } from "@/components/ui/button";
@@ -13,19 +14,19 @@ import { TargetingControls } from "./targeting-controls";
 import { ProductIdPicker } from "@/components/ui/product-picker";
 
 const LOCATION_LABEL: Record<PlacementLocation, string> = {
-  pdp: "Página de producto (PDP)",
+  pdp: "Página de producto",
   cart: "Carrito",
-  global: "Todo el sitio (global)",
-  checkout: "Checkout (Nube SDK)",
+  global: "Todo el sitio",
+  checkout: "Checkout",
 };
 const COND_LABEL: Record<string, string> = { product: "Producto", category: "Categoría", tag: "Tag" };
 
 type RenderMode = "inline" | "sticky" | "floating" | "overlay";
 const RENDER_MODES: { value: RenderMode; label: string; hint: string }[] = [
-  { value: "inline", label: "Inline (en el flujo)", hint: "Se inserta en la posición elegida del theme." },
-  { value: "sticky", label: "Barra fija", hint: "Barra ancho completo fija arriba. La posición la da el modo, no el slot." },
-  { value: "floating", label: "Flotante (esquina)", hint: "Botón/burbuja fija en una esquina. La posición la da el modo." },
-  { value: "overlay", label: "Modal (overlay)", hint: "Un botón abre un modal; el botón usa la posición elegida." },
+  { value: "inline", label: "Dentro de la página", hint: "Aparece en el contenido de la página, en la posición que elijas." },
+  { value: "sticky", label: "Barra fija arriba", hint: "Una barra de ancho completo, siempre visible en la parte superior." },
+  { value: "floating", label: "Botón flotante", hint: "Un botón o burbuja fija en una esquina de la pantalla." },
+  { value: "overlay", label: "Ventana emergente", hint: "Un botón que, al tocarlo, abre una ventana emergente con el contenido." },
 ];
 /** Whether the anchor/slot picker affects positioning for a given mode. */
 const anchorApplies = (mode: RenderMode) => mode === "inline" || mode === "overlay";
@@ -46,12 +47,14 @@ function AnchorPicker({
   location,
   presetId,
   customSelector,
+  advanced,
   onPresetChange,
   onCustomChange,
 }: {
   location: PlacementLocation;
   presetId: string;
   customSelector: string;
+  advanced?: boolean;
   onPresetChange: (id: string) => void;
   onCustomChange: (value: string) => void;
 }) {
@@ -72,22 +75,19 @@ function AnchorPicker({
           {sdkPresets.length > 0 && (
             <>
               <div className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
-                Nube SDK (recomendado)
+                Recomendadas
               </div>
               {sdkPresets.map((p) => (
                 <SelectItem key={p.id} value={p.id}>
-                  <span className="flex flex-col gap-0.5">
-                    <span>{p.recommended ? `★ ${p.label}` : p.label}</span>
-                    <span className="font-mono text-[10px] text-[var(--muted-foreground)]">{p.id}</span>
-                  </span>
+                  {p.recommended ? `★ ${p.label}` : p.label}
                 </SelectItem>
               ))}
             </>
           )}
-          {legacyPresets.length > 0 && (
+          {advanced && legacyPresets.length > 0 && (
             <>
               <div className="px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
-                Legacy (data-store / CSS)
+                Avanzadas
               </div>
               {legacyPresets.map((p) => (
                 <SelectItem key={p.id} value={p.id}>
@@ -101,7 +101,7 @@ function AnchorPicker({
               ))}
             </>
           )}
-          <SelectItem value="custom">Selector personalizado…</SelectItem>
+          {advanced && <SelectItem value="custom">Selector CSS personalizado…</SelectItem>}
         </SelectContent>
       </Select>
       {active && (
@@ -121,17 +121,29 @@ function AnchorPicker({
 export function PlacementEditor({
   blockId,
   supportedPlacements,
-  onPdpPlacementChange,
-  syncPdpAnchor,
+  advanced = false,
 }: {
   blockId: string;
   supportedPlacements: PlacementLocation[];
-  onPdpPlacementChange?: (placement: PlacementDTO | null) => void;
-  /** Keeps Ubicación tab in sync when anchor changes from the preview panel. */
-  syncPdpAnchor?: string | null;
+  /** reveals power-user options: CSS selectors, legacy anchors, client-side targeting. */
+  advanced?: boolean;
 }) {
-  const [placements, setPlacements] = useState<PlacementDTO[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const {
+    data: placements = [],
+    isLoading,
+    isError,
+  } = useQuery({
+    queryKey: ["placements", blockId],
+    queryFn: () => api.listPlacements(blockId).then((r) => r.placements),
+  });
+  // Apply optimistic mutations straight to the cache so the list stays put without a refetch.
+  const setPlacements = useCallback(
+    (updater: (prev: PlacementDTO[]) => PlacementDTO[]) => {
+      queryClient.setQueryData<PlacementDTO[]>(["placements", blockId], (old) => updater(old ?? []));
+    },
+    [queryClient, blockId],
+  );
   const [error, setError] = useState<string | null>(null);
 
   const [location, setLocation] = useState<PlacementLocation>(supportedPlacements[0] ?? "pdp");
@@ -143,29 +155,6 @@ export function PlacementEditor({
   const [renderMode, setRenderMode] = useState<RenderMode>("inline");
   const [adding, setAdding] = useState(false);
   const [savingAnchorId, setSavingAnchorId] = useState<string | null>(null);
-
-  useEffect(() => {
-    api.listPlacements(blockId).then((r) => setPlacements(r.placements)).catch(() => setError("No se pudieron cargar las ubicaciones")).finally(() => setLoading(false));
-  }, [blockId]);
-
-  useEffect(() => {
-    if (!onPdpPlacementChange) return;
-    const pdp = placements
-      .filter((p) => p.location === "pdp" && p.enabled)
-      .sort((a, b) => b.priority - a.priority)[0] ?? null;
-    onPdpPlacementChange(pdp);
-  }, [placements, onPdpPlacementChange]);
-
-  useEffect(() => {
-    if (syncPdpAnchor === undefined) return;
-    setPlacements((list) => {
-      const pdp = list
-        .filter((p) => p.location === "pdp" && p.enabled)
-        .sort((a, b) => b.priority - a.priority)[0];
-      if (!pdp || pdp.anchor === syncPdpAnchor) return list;
-      return list.map((p) => (p.id === pdp.id ? { ...p, anchor: syncPdpAnchor } : p));
-    });
-  }, [syncPdpAnchor]);
 
   async function add() {
     setAdding(true);
@@ -232,17 +221,18 @@ export function PlacementEditor({
     }
   }
 
-  if (loading) return <Loader2 className="size-4 animate-spin" />;
+  if (isLoading) return <Loader2 className="size-4 animate-spin" />;
+
+  const loadError = error ?? (isError ? "No se pudieron cargar las ubicaciones" : null);
 
   return (
     <div className="space-y-5">
-      {error && <p className="text-sm text-[var(--destructive)]">{error}</p>}
+      {loadError && <p className="text-sm text-[var(--destructive)]">{loadError}</p>}
 
       <div className="rounded-md border bg-[var(--muted)]/40 p-3 text-xs text-[var(--muted-foreground)]">
-        Elegí <strong className="font-medium text-[var(--foreground)]">dónde</strong> aparece el bloque.
-        Los <strong className="font-medium text-[var(--foreground)]">slots Nube SDK</strong> son los puntos oficiales del theme
-        (recomendado: ★ Después de la descripción). Los hooks legacy como product-info pueden romper columnas en el layout.
-        También podés arrastrar el bloque a una zona en la vista previa (modo Contexto PDP).
+        Elegí <strong className="font-medium text-[var(--foreground)]">dónde</strong> y{" "}
+        <strong className="font-medium text-[var(--foreground)]">cómo</strong> aparece el widget en tu tienda.
+        Las posiciones marcadas con ★ son las recomendadas y las más estables entre temas.
       </div>
 
       <div className="space-y-2">
@@ -255,6 +245,7 @@ export function PlacementEditor({
           <PlacementRow
             key={p.id}
             placement={p}
+            advanced={advanced}
             saving={savingAnchorId === p.id}
             onRemove={() => remove(p.id)}
             onAnchorChange={(presetId, custom) => changeAnchor(p, presetId, custom)}
@@ -315,6 +306,7 @@ export function PlacementEditor({
               location={location}
               presetId={anchorPreset}
               customSelector={customAnchor}
+              advanced={advanced}
               onPresetChange={setAnchorPreset}
               onCustomChange={setCustomAnchor}
             />
@@ -332,12 +324,14 @@ export function PlacementEditor({
 
 function PlacementRow({
   placement,
+  advanced,
   saving,
   onRemove,
   onAnchorChange,
   onModeChange,
 }: {
   placement: PlacementDTO;
+  advanced?: boolean;
   saving: boolean;
   onRemove: () => void;
   onAnchorChange: (presetId: string, custom: string) => void;
@@ -399,6 +393,7 @@ function PlacementRow({
               location={placement.location}
               presetId={presetId}
               customSelector={custom}
+              advanced={advanced}
               onPresetChange={handlePresetChange}
               onCustomChange={(v) => { setCustom(v); }}
             />
@@ -413,29 +408,31 @@ function PlacementRow({
         )}
       </div>
 
-      <div className="border-t pt-2">
-        <button
-          type="button"
-          className="flex w-full items-center gap-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-          onClick={() => setShowTargeting((v) => !v)}
-        >
-          {showTargeting ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
-          Targeting client-side
-          {placement.targeting && placement.targeting.type !== "all" && (
-            <span className="ml-auto rounded bg-[var(--muted)] px-1.5 py-0.5 font-mono text-[10px]">
-              {placement.targeting.type}
-            </span>
+      {advanced && (
+        <div className="border-t pt-2">
+          <button
+            type="button"
+            className="flex w-full items-center gap-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+            onClick={() => setShowTargeting((v) => !v)}
+          >
+            {showTargeting ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
+            Reglas dinámicas (avanzado)
+            {placement.targeting && placement.targeting.type !== "all" && (
+              <span className="ml-auto rounded bg-[var(--muted)] px-1.5 py-0.5 font-mono text-[10px]">
+                {placement.targeting.type}
+              </span>
+            )}
+          </button>
+          {showTargeting && (
+            <div className="mt-2">
+              <TargetingControls
+                placementId={placement.id}
+                initialTargeting={placement.targeting}
+              />
+            </div>
           )}
-        </button>
-        {showTargeting && (
-          <div className="mt-2">
-            <TargetingControls
-              placementId={placement.id}
-              initialTargeting={placement.targeting}
-            />
-          </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

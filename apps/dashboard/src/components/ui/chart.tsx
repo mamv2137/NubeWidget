@@ -80,3 +80,67 @@ export function EventsAreaChart({ data }: { data: ChartDataPoint[] }) {
     </ResponsiveContainer>
   );
 }
+
+export interface SalesChartPoint {
+  date: string;
+  /** revenue for the day, in major currency units (already divided by 100). */
+  revenue: number;
+}
+
+/** Single-series revenue-by-day area chart for the sales tab. */
+export function SalesAreaChart({
+  data,
+  currency,
+}: {
+  data: SalesChartPoint[];
+  currency: string;
+}) {
+  const color = "hsl(220 70% 50%)";
+  const fmt = (v: number) => {
+    try {
+      return new Intl.NumberFormat("es-AR", {
+        style: "currency",
+        currency,
+        maximumFractionDigits: 0,
+      }).format(v);
+    } catch {
+      return `${currency} ${v.toFixed(0)}`;
+    }
+  };
+  return (
+    <ResponsiveContainer width="100%" height={280}>
+      <AreaChart data={data} margin={{ top: 4, right: 4, left: -8, bottom: 0 }}>
+        <defs>
+          <linearGradient id="grad-revenue" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="5%" stopColor={color} stopOpacity={0.2} />
+            <stop offset="95%" stopColor={color} stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid strokeDasharray="3 3" stroke="hsl(0 0% 88%)" />
+        <XAxis
+          dataKey="date"
+          tickFormatter={formatDate}
+          tick={{ fontSize: 11 }}
+          tickLine={false}
+          axisLine={false}
+          interval="preserveStartEnd"
+        />
+        <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} width={64} tickFormatter={(v) => fmt(Number(v))} />
+        <Tooltip
+          labelFormatter={formatDate}
+          formatter={(value) => [fmt(Number(value)), "Ventas"]}
+          contentStyle={{ borderRadius: "6px", border: "1px solid hsl(0 0% 88%)", fontSize: "12px" }}
+        />
+        <Area
+          type="monotone"
+          dataKey="revenue"
+          stroke={color}
+          strokeWidth={2}
+          fill="url(#grad-revenue)"
+          dot={false}
+          activeDot={{ r: 4 }}
+        />
+      </AreaChart>
+    </ResponsiveContainer>
+  );
+}

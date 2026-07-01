@@ -8,7 +8,8 @@
     "build": "pnpm --filter @nube/db migrate:run && pnpm --filter @nube/runtime build && pnpm --filter @nube/sdk-runtime build && next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "backfill:orders": "tsx scripts/backfill-orders.ts"
   },
   "dependencies": {
     "@nube/blocks": "workspace:*",
@@ -22,11 +23,13 @@
     "@radix-ui/react-slot": "^1.1.1",
     "@radix-ui/react-switch": "^1.1.2",
     "@radix-ui/react-tabs": "^1.1.2",
+    "@tanstack/react-query": "^5.101.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dotenv": "^16.4.7",
     "lucide-react": "^0.469.0",
     "next": "^15.1.3",
+    "radix-ui": "^1.6.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "recharts": "^3.8.1",
@@ -39,6 +42,7 @@
     "@types/react": "^19.0.2",
     "@types/react-dom": "^19.0.2",
     "tailwindcss": "^4.0.0",
+    "tsx": "^4.19.2",
     "tw-animate-css": "^1.0.0",
     "typescript": "^5.7.2"
   }

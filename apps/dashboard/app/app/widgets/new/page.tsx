@@ -46,7 +46,7 @@ export default function NewBlockPage() {
     setError(null);
     try {
       const { id } = await api.createBlock({ definition_key: def.key, preset: presetId, name: name.trim() || def.name });
-      router.push(`/blocks/${id}`);
+      router.push(`/app/widgets/${id}`);
     } catch (e) {
       setError(e instanceof ClientApiError ? e.message : "No se pudo crear el widget");
       setCreating(false);
@@ -55,7 +55,7 @@ export default function NewBlockPage() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <Button variant="ghost" size="sm" className="mb-4" onClick={() => router.push("/blocks")}>
+      <Button variant="ghost" size="sm" className="mb-4" onClick={() => router.push("/app/widgets")}>
         <ArrowLeft className="size-4" /> Volver
       </Button>
       <h1 className="mb-1 text-2xl font-semibold tracking-tight">Nuevo widget</h1>

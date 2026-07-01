@@ -19,14 +19,42 @@ function getConnectionString(): string {
 
 const connectionString = getConnectionString();
 const isLocalDb = /@(localhost|127\.0\.0\.1|\[::1\])/.test(connectionString);
+const isProd = process.env.NODE_ENV === "production";
 
-const queryClient = postgres(connectionString, {
-  prepare: false,
-  // Modest pool: behind Supabase's transaction pooler each serverless instance needs few.
-  max: 5,
-  // Supabase (and its pooler) require TLS; local Postgres doesn't.
-  ssl: isLocalDb ? undefined : "require",
-});
+/**
+ * Cache the pool on globalThis. Next.js dev (Fast Refresh / HMR) re-evaluates this module
+ * on almost every edit; without a global singleton each reload opens a brand-new pool and
+ * leaks the old one, quickly exhausting Postgres connection slots (error 53300). The cache
+ * is keyed by connection string so changing DATABASE_URL still rebuilds the pool.
+ */
+const globalForDb = globalThis as unknown as {
+  __nubeQueryClient__?: ReturnType<typeof postgres>;
+  __nubeQueryClientKey__?: string;
+};
+
+function createQueryClient() {
+  return postgres(connectionString, {
+    prepare: false,
+    // One pool per process. Behind Supabase's transaction pooler a small pool is plenty;
+    // keep dev tiny so HMR churn can't pile up connections.
+    max: isProd ? 5 : 2,
+    // Drop idle connections so stale dev sessions don't hold slots open.
+    idle_timeout: 20,
+    max_lifetime: 60 * 30,
+    // Supabase (and its pooler) require TLS; local Postgres doesn't.
+    ssl: isLocalDb ? undefined : "require",
+  });
+}
+
+const queryClient: ReturnType<typeof postgres> =
+  globalForDb.__nubeQueryClient__ && globalForDb.__nubeQueryClientKey__ === connectionString
+    ? globalForDb.__nubeQueryClient__
+    : createQueryClient();
+
+if (!isProd) {
+  globalForDb.__nubeQueryClient__ = queryClient;
+  globalForDb.__nubeQueryClientKey__ = connectionString;
+}
 
 export const db = drizzle(queryClient, { schema, casing: "snake_case" });
 export type Database = typeof db;
