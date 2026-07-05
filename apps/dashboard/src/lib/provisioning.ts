@@ -38,23 +38,77 @@ export interface ProvisionResult {
   tnStoreId: string;
 }
 
+/** Shape of the Tiendanube `GET /store` response we care about. */
+interface RawTnStore {
+  /** Newer API returns a per-language object; older returns a plain string. */
+  name?: string | Record<string, string>;
+  main_language?: string;
+  original_domain?: string;
+  domains?: string[];
+  currency?: string;
+}
+
+interface TnStoreInfo {
+  name?: string;
+  domain?: string;
+  locale?: string;
+  currency?: string;
+}
+
 /**
- * Exchange the OAuth code, persist the tenant (encrypting the token), and subscribe the
- * required webhooks. Token exchange runs first so a bad code fails before any writes.
+ * Fetch the store's public identity (name, domain, locale, currency) from Tiendanube.
+ * Best-effort by the caller: Tiendanube omits `name` for some stores and returns it
+ * keyed by language, so we resolve the main-language value and fall back to any present.
+ */
+async function fetchStoreInfo(client: TiendanubeClient): Promise<TnStoreInfo> {
+  const s = await client.get<RawTnStore>("/store");
+  const lang = s.main_language ?? "es";
+  const name =
+    typeof s.name === "string"
+      ? s.name
+      : (s.name?.[lang] ?? (s.name ? Object.values(s.name)[0] : undefined));
+  const domain = s.original_domain ?? (Array.isArray(s.domains) ? s.domains[0] : undefined);
+  return {
+    name: name || undefined,
+    domain: domain || undefined,
+    locale: s.main_language || undefined,
+    currency: s.currency || undefined,
+  };
+}
+
+/**
+ * Exchange the OAuth code, persist the tenant (encrypting the token), sync the store's
+ * identity, and subscribe the required webhooks. Token exchange runs first so a bad code
+ * fails before any writes.
  */
 export async function provisionStoreFromCode(code: string): Promise<ProvisionResult> {
   const token = await exchangeCode(oauthAppConfig(), code);
   const tnStoreId = token.user_id;
   const scopes = parseScopes(token.scope);
   const accessTokenEnc = encryptToken(token.access_token, env.tokenEncryptionKey());
+  const client = new TiendanubeClient({ storeId: tnStoreId, accessToken: token.access_token });
+
+  // Best-effort: fetch name/domain/currency so the dashboard shows a real store name
+  // instead of a blank. A failure must not abort a successful install.
+  const info = await fetchStoreInfo(client).catch((err) => {
+    log.warn("failed to fetch store info", { tn_store_id: tnStoreId, err });
+    return null;
+  });
+  // Only overwrite columns Tiendanube actually returned (never clobber with blanks).
+  const identity = {
+    ...(info?.name ? { name: info.name } : {}),
+    ...(info?.domain ? { domain: info.domain } : {}),
+    ...(info?.locale ? { locale: info.locale } : {}),
+    ...(info?.currency ? { currency: info.currency } : {}),
+  };
 
   const store = await withSystem(async (tx) => {
     const rows = await tx
       .insert(schema.stores)
-      .values({ tnStoreId, accessTokenEnc, scopes, status: "active", planKey: "free" })
+      .values({ tnStoreId, accessTokenEnc, scopes, status: "active", planKey: "free", ...identity })
       .onConflictDoUpdate({
         target: schema.stores.tnStoreId,
-        set: { accessTokenEnc, scopes, status: "active", uninstalledAt: null },
+        set: { accessTokenEnc, scopes, status: "active", uninstalledAt: null, ...identity },
       })
       .returning();
     const row = rows[0];
@@ -62,11 +116,10 @@ export async function provisionStoreFromCode(code: string): Promise<ProvisionRes
     return row;
   });
 
-  log.info("store provisioned", { store_id: store.id, tn_store_id: tnStoreId, scopes });
+  log.info("store provisioned", { store_id: store.id, tn_store_id: tnStoreId, scopes, named: !!info?.name });
 
   // Best-effort: a webhook subscription failure must not abort a successful install.
   try {
-    const client = new TiendanubeClient({ storeId: tnStoreId, accessToken: token.access_token });
     await ensureRequiredWebhooks(client, webhookCallbackUrl());
     log.info("webhooks ensured", { store_id: store.id });
   } catch (err) {
