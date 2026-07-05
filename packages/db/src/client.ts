@@ -2,13 +2,19 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { sql } from "drizzle-orm";
 import postgres from "postgres";
 import * as schema from "./schema";
+import { connectionOptions, resolveProvider, type DbProvider } from "./connection";
 
 /**
- * DB client. We use postgres.js with `prepare: false` so it works behind Supabase's
- * transaction-mode pooler (pgBouncer). The base `db` connects with privileges that can
- * bypass RLS; ALWAYS scope tenant queries either via `withStore()` (sets app.store_id so
- * RLS applies) or by filtering on store_id explicitly. Never query tenant tables without
- * one of the two.
+ * DB client. We use postgres.js with `prepare: false` so it works behind the
+ * transaction-mode pooler (pgBouncer on Supabase / Neon). The base `db` connects with
+ * privileges that can bypass RLS; ALWAYS scope tenant queries either via `withStore()`
+ * (sets app.store_id so RLS applies) or by filtering on store_id explicitly. Never query
+ * tenant tables without one of the two.
+ *
+ * The connection is provider-agnostic: the driver + TLS + pooling are chosen by the
+ * Factory in `connection.ts`, selected via DB_PROVIDER (or inferred from DATABASE_URL).
+ * Swapping Supabase ⇄ Neon ⇄ local Postgres is a config change; nothing here or in the
+ * 20+ consumers of `@nube/db` changes.
  */
 
 function getConnectionString(): string {
@@ -18,7 +24,7 @@ function getConnectionString(): string {
 }
 
 const connectionString = getConnectionString();
-const isLocalDb = /@(localhost|127\.0\.0\.1|\[::1\])/.test(connectionString);
+const provider: DbProvider = resolveProvider(connectionString);
 const isProd = process.env.NODE_ENV === "production";
 
 /**
@@ -33,17 +39,10 @@ const globalForDb = globalThis as unknown as {
 };
 
 function createQueryClient() {
-  return postgres(connectionString, {
-    prepare: false,
-    // One pool per process. Behind Supabase's transaction pooler a small pool is plenty;
-    // keep dev tiny so HMR churn can't pile up connections.
-    max: isProd ? 5 : 2,
-    // Drop idle connections so stale dev sessions don't hold slots open.
-    idle_timeout: 20,
-    max_lifetime: 60 * 30,
-    // Supabase (and its pooler) require TLS; local Postgres doesn't.
-    ssl: isLocalDb ? undefined : "require",
-  });
+  // One pool per process. Behind a transaction pooler a small pool is plenty; keep dev
+  // tiny so HMR churn can't pile up connections. Per-provider TLS/pooling comes from the
+  // Factory in connection.ts.
+  return postgres(connectionString, connectionOptions(provider, { max: isProd ? 5 : 2 }));
 }
 
 const queryClient: ReturnType<typeof postgres> =
@@ -57,6 +56,8 @@ if (!isProd) {
 }
 
 export const db = drizzle(queryClient, { schema, casing: "snake_case" });
+/** The active DB provider (supabase | neon | local), for logging/diagnostics. */
+export const dbProvider: DbProvider = provider;
 export type Database = typeof db;
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 

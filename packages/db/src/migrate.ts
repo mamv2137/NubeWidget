@@ -5,6 +5,7 @@ import postgres from "postgres";
 import path from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
+import { connectionOptions, resolveProvider } from "./connection";
 
 /**
  * Runs all pending Drizzle migrations. Safe to call on every deploy — already-applied
@@ -25,11 +26,11 @@ if (!url) {
   process.exit(1);
 }
 
-const isLocal = /@(localhost|127\.0\.0\.1|\[::1\])/.test(url);
+// Same provider Factory as the runtime client, but a dedicated single connection with
+// its own lifecycle (client.end() below) — migrations shouldn't touch the app pool.
+const provider = resolveProvider(url);
 const client = postgres(url, {
-  prepare: false,
-  max: 1,
-  ssl: isLocal ? undefined : "require",
+  ...connectionOptions(provider, { max: 1 }),
   onnotice: () => {},
 });
 
