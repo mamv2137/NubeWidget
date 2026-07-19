@@ -313,6 +313,166 @@ export function StaticPreview({
           )}
         </div>
       )}
+
+      {definitionKey === "product-faq" && (() => {
+        const items = (config.items as { question: string; answer: string }[]) ?? [];
+        const bordered = variant === "bordered";
+        return (
+          <div className="w-full space-y-3">
+            {Boolean(config.title) && <strong className="text-base">{config.title as string}</strong>}
+            <div style={{ display: "flex", flexDirection: "column", gap: bordered ? 8 : 0 }}>
+              {items.map((it, i) => (
+                <div
+                  key={i}
+                  style={
+                    bordered
+                      ? { border: `1px solid ${c.border ?? "#e5e5ea"}`, borderRadius: RADIUS[theme.radius], padding: "10px 12px" }
+                      : { borderBottom: `1px solid ${c.border ?? "#e5e5ea"}`, padding: "10px 0" }
+                  }
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontWeight: 600 }}>
+                    <span>{it.question}</span>
+                    <span style={{ color: c.muted ?? c.text, transform: i === 0 ? "rotate(180deg)" : undefined, transition: "transform .2s" }}>⌄</span>
+                  </div>
+                  {i === 0 && it.answer && (
+                    <p style={{ color: c.muted ?? c.text, fontSize: 13, marginTop: 6 }}>{it.answer}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+
+      {definitionKey === "product-wishlist" && (() => {
+        const active = (config.activeColor as string) || "#e11d48";
+        return (
+          <div className="flex flex-col items-center gap-2">
+            <div
+              style={{
+                position: "relative",
+                width: 150,
+                height: 150,
+                borderRadius: RADIUS[theme.radius],
+                overflow: "hidden",
+                background: c.surface ?? "#f1f1f4",
+                border: `1px solid ${c.border ?? "#e5e5ea"}`,
+              }}
+            >
+              <div
+                style={{
+                  position: "absolute",
+                  top: 10,
+                  right: 10,
+                  width: 38,
+                  height: 38,
+                  borderRadius: 9999,
+                  background: c.bg,
+                  boxShadow: "0 2px 8px rgba(0,0,0,.15)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  fontSize: 19,
+                  color: active,
+                }}
+              >
+                ♥
+              </div>
+            </div>
+            {Boolean(config.label) && (
+              <p style={{ color: c.muted ?? c.text, fontSize: 12 }}>{config.label as string}</p>
+            )}
+          </div>
+        );
+      })()}
+
+      {definitionKey === "image-text" && (() => {
+        const layout = (config.layout as string) || "image_left";
+        const wide = variant === "wide-image";
+        const img = (
+          <div
+            style={{
+              flex: wide ? "0 0 55%" : "1 1 50%",
+              aspectRatio: "4/3",
+              borderRadius: RADIUS[theme.radius],
+              overflow: "hidden",
+              background: c.surface ?? "#eee",
+              border: `1px solid ${c.border ?? "#e5e5ea"}`,
+            }}
+          >
+            {Boolean(config.image) && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={config.image as string} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+            )}
+          </div>
+        );
+        const txt = (
+          <div style={{ flex: "1 1 45%", display: "flex", flexDirection: "column", gap: 6, justifyContent: "center" }}>
+            {Boolean(config.heading) && <strong style={{ fontSize: 16, letterSpacing: "-.01em" }}>{config.heading as string}</strong>}
+            {Boolean(config.body) && (
+              <p style={{ color: c.muted ?? c.text, fontSize: 12, lineHeight: 1.5 }}>{(config.body as string).slice(0, 110)}</p>
+            )}
+            {Boolean(config.ctaLabel) && (
+              <span style={{ ...cta, alignSelf: "flex-start", fontSize: 12, padding: "6px 12px", marginTop: 2 }}>{config.ctaLabel as string}</span>
+            )}
+          </div>
+        );
+        return (
+          <div style={{ display: "flex", gap: 14, alignItems: "stretch", width: "100%" }}>
+            {layout === "image_right" ? (
+              <>
+                {txt}
+                {img}
+              </>
+            ) : (
+              <>
+                {img}
+                {txt}
+              </>
+            )}
+          </div>
+        );
+      })()}
+
+      {definitionKey === "content-tabs" && (() => {
+        const tabs = (config.tabs as { label: string; content: string }[]) ?? [];
+        const pills = variant === "pills";
+        return (
+          <div className="w-full space-y-3">
+            <div style={{ display: "flex", gap: pills ? 8 : 0, borderBottom: pills ? undefined : `1px solid ${c.border ?? "#e5e5ea"}` }}>
+              {tabs.map((t, i) => (
+                <span
+                  key={i}
+                  style={
+                    pills
+                      ? {
+                          padding: "6px 14px",
+                          borderRadius: 9999,
+                          fontSize: 13,
+                          fontWeight: 600,
+                          background: i === 0 ? c.accent : c.surface ?? "#f1f1f4",
+                          color: i === 0 ? c.accentText ?? "#fff" : c.text,
+                        }
+                      : {
+                          padding: "8px 14px",
+                          fontSize: 13,
+                          fontWeight: 600,
+                          color: i === 0 ? c.accent : c.muted ?? c.text,
+                          borderBottom: i === 0 ? `2px solid ${c.accent}` : "2px solid transparent",
+                          marginBottom: -1,
+                        }
+                  }
+                >
+                  {t.label}
+                </span>
+              ))}
+            </div>
+            {tabs[0]?.content && (
+              <p style={{ color: c.muted ?? c.text, fontSize: 13, lineHeight: 1.5 }}>{tabs[0].content}</p>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 }
